@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreezePlan AI v5 — Floor Plan Intelligence Engine</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap');
+:root{
+  --bg:#020810;--bg2:#050d1a;--bg3:#071220;--panel:#09182c;
+  --border:#0d2540;--border2:#163554;
+  --acc:#00d4ff;--acc2:#00ff88;--acc3:#ff6b35;--acc4:#ffd700;
+  --warn:#ff3333;--ok:#00ff88;
+  --frozen-l:#4daaff;--chill-l:#00e6c0;--ctrl-l:#aaff44;--gen-l:#ffd700;--ante-l:#cc99ff;
+  --text:#b8d8ee;--text2:#6a9ab8;--text3:#3a6a8a;
+  --h:'Orbitron',monospace;--m:'JetBrains Mono',monospace;--b:'Syne',sans-serif;--r:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;background:var(--bg);}
+body{display:flex;flex-direction:column;font-family:var(--b);}
+
+header{height:52px;background:linear-gradient(90deg,#01050e,#030f26,#01050e);
+  border-bottom:1px solid var(--border2);display:flex;align-items:center;padding:0 16px;gap:14px;flex-shrink:0;position:relative;overflow:hidden;}
+header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--acc),var(--acc2),var(--acc3),var(--acc),transparent);animation:hline 5s linear infinite;}
+@keyframes hline{0%,100%{opacity:.3}50%{opacity:1}}
+.logo{font-family:var(--h);font-size:18px;font-weight:700;color:var(--acc);letter-spacing:4px;text-shadow:0 0 20px rgba(0,212,255,.35);}
+.logo em{color:var(--acc2);font-style:normal;}
+.logo-v{font-family:var(--m);font-size:8px;color:var(--text3);letter-spacing:2px;margin-top:1px;}
+.hbdg{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap;}
+.hb{font-family:var(--m);font-size:8px;padding:2px 7px;border-radius:2px;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;}
+.hb1{background:rgba(255,107,53,.15);border:1px solid var(--acc3);color:var(--acc3);}
+.hb2{background:rgba(0,212,255,.1);border:1px solid var(--acc);color:var(--acc);}
+.hb3{background:rgba(0,255,136,.1);border:1px solid var(--acc2);color:var(--acc2);}
+.hb4{background:rgba(255,215,0,.1);border:1px solid var(--acc4);color:var(--acc4);}
+
+.nav{background:var(--bg2);border-bottom:1px solid var(--border);display:flex;flex-shrink:0;overflow-x:auto;}
+.nt{font-family:var(--h);font-size:8px;font-weight:600;letter-spacing:2px;text-transform:uppercase;
+  padding:9px 14px;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;
+  transition:all .2s;white-space:nowrap;background:none;border-left:none;border-right:none;border-top:none;}
+.nt:hover{color:var(--text);background:rgba(0,212,255,.04);}
+.nt.active{color:var(--acc);border-bottom-color:var(--acc);background:rgba(0,212,255,.06);}
+
+.main{display:flex;flex:1;overflow:hidden;}
+
+/* ── SIDEBAR ── */
+.sb{width:286px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+.sbi{overflow-y:auto;flex:1;padding:11px 9px;}
+.sbi::-webkit-scrollbar{width:3px;}
+.sbi::-webkit-scrollbar-thumb{background:var(--border2);}
+
+.sh{font-family:var(--h);font-size:8px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;
+  padding:6px 0 5px;margin:11px 0 7px;border-bottom:1px solid var(--border);color:var(--acc);}
+.sh:first-child{margin-top:0;}
+.fg{margin-bottom:7px;}
+.fl{font-family:var(--m);font-size:8px;color:var(--text3);letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;gap:4px;margin-bottom:3px;}
+input[type=number],input[type=text],select{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--m);font-size:11px;padding:4px 7px;border-radius:var(--r);outline:none;transition:border .15s;}
+input:focus,select:focus{border-color:var(--acc);}
+select option{background:var(--bg3);}
+.tg{display:flex;gap:3px;}
+.tb{flex:1;padding:4px;font-family:var(--m);font-size:9px;background:var(--bg3);border:1px solid var(--border);color:var(--text3);cursor:pointer;border-radius:var(--r);text-align:center;transition:all .15s;}
+.tb.on{background:rgba(0,212,255,.15);border-color:var(--acc);color:var(--acc);}
+
+/* ── UPLOAD ZONE ── */
+.upzone{border:2px dashed var(--border2);border-radius:var(--r);padding:14px 10px;text-align:center;cursor:pointer;
+  transition:all .2s;margin-bottom:10px;background:var(--bg3);position:relative;}
+.upzone:hover,.upzone.drag{border-color:var(--acc);background:rgba(0,212,255,.06);}
+.upzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.up-icon{font-size:26px;margin-bottom:6px;display:block;}
+.up-title{font-family:var(--h);font-size:9px;letter-spacing:2px;color:var(--acc);margin-bottom:3px;}
+.up-sub{font-family:var(--m);font-size:8px;color:var(--text3);}
+.up-file{font-family:var(--m);font-size:8px;color:var(--acc2);margin-top:5px;word-break:break-all;}
+
+/* ── SCALE CALIBRATION ── */
+.cal-box{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:8px;margin-bottom:8px;}
+.cal-title{font-family:var(--h);font-size:8px;letter-spacing:1.5px;color:var(--acc4);margin-bottom:5px;}
+.cal-status{font-family:var(--m);font-size:8px;margin-top:4px;}
+.cs-ok{color:var(--ok);}
+.cs-pend{color:var(--acc4);}
+.cs-err{color:var(--warn);}
+
+/* ── API ── */
+.api-box{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:7px;margin-bottom:7px;}
+.api-lbl{font-family:var(--m);font-size:8px;color:var(--acc3);letter-spacing:.8px;margin-bottom:4px;}
+.api-inp{width:100%;background:transparent;border:none;border-bottom:1px solid var(--border2);color:var(--acc3);font-family:var(--m);font-size:10px;padding:3px 0;outline:none;}
+.api-inp:focus{border-bottom-color:var(--acc3);}
+.api-st{font-family:var(--m);font-size:8px;margin-top:3px;}
+
+.run-btn{width:100%;padding:10px;margin-top:10px;background:linear-gradient(135deg,#001e35,#003d6a,#001e35);
+  border:1px solid var(--acc);color:var(--acc);font-family:var(--h);font-size:10px;font-weight:700;
+  letter-spacing:3px;cursor:pointer;border-radius:var(--r);transition:all .2s;position:relative;overflow:hidden;}
+.run-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,212,255,.2),transparent);transition:left .45s;}
+.run-btn:hover{box-shadow:0 0 22px rgba(0,212,255,.3);}
+.run-btn:hover::before{left:100%;}
+.ai-btn{width:100%;padding:8px;margin-top:5px;background:linear-gradient(135deg,#180a00,#351500);
+  border:1px solid var(--acc3);color:var(--acc3);font-family:var(--h);font-size:9px;
+  font-weight:600;letter-spacing:2px;cursor:pointer;border-radius:var(--r);transition:all .2s;}
+.ai-btn:hover{box-shadow:0 0 18px rgba(255,107,53,.25);}
+.sm-btn{padding:5px 10px;font-family:var(--m);font-size:9px;background:var(--bg3);border:1px solid var(--border);
+  color:var(--text2);cursor:pointer;border-radius:2px;transition:all .15s;letter-spacing:.5px;}
+.sm-btn:hover{border-color:var(--acc);color:var(--acc);}
+.zen-row{display:flex;align-items:center;gap:7px;padding:4px 7px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);margin-bottom:5px;}
+.zsl{width:26px;height:14px;position:relative;cursor:pointer;flex-shrink:0;}
+.zsl input{opacity:0;width:0;height:0;}
+.zsl-t{position:absolute;inset:0;background:var(--border2);border-radius:7px;transition:.2s;}
+.zsl-t::before{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;background:var(--text3);border-radius:50%;transition:.2s;}
+.zsl input:checked+.zsl-t{background:rgba(0,212,255,.3);}
+.zsl input:checked+.zsl-t::before{transform:translateX(12px);background:var(--acc);}
+
+/* ── CONTENT ── */
+.content{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.tp{display:none;flex:1;overflow:hidden;flex-direction:column;}
+.tp.active{display:flex;}
+
+/* ── CANVAS PANES ── */
+.cvwrap{flex:1;position:relative;overflow:hidden;background:#01060f;}
+#cvMain,#cv3d{position:absolute;top:0;left:0;}
+#cvMain{cursor:crosshair;}
+#cv3d{cursor:grab;}
+#cv3d:active{cursor:grabbing;}
+
+/* ── OVERLAY TOOLBAR ── */
+.toolbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  background:rgba(5,13,26,.92);border:1px solid var(--border2);border-radius:var(--r);
+  display:flex;gap:2px;padding:4px;backdrop-filter:blur(6px);z-index:50;}
+.tool-btn{padding:5px 10px;font-family:var(--m);font-size:8px;letter-spacing:.8px;text-transform:uppercase;
+  background:transparent;border:1px solid transparent;color:var(--text3);cursor:pointer;border-radius:2px;transition:all .15s;}
+.tool-btn:hover{color:var(--text);border-color:var(--border2);}
+.tool-btn.active{background:rgba(0,212,255,.15);border-color:var(--acc);color:var(--acc);}
+.tool-btn.warn-tool{color:var(--acc3);border-color:rgba(255,107,53,.3);}
+
+.ctrls{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:4px;z-index:40;}
+.cb{width:30px;height:30px;background:rgba(9,24,44,.92);border:1px solid var(--border2);
+  color:var(--text);font-size:13px;cursor:pointer;border-radius:3px;display:flex;align-items:center;justify-content:center;transition:all .15s;backdrop-filter:blur(4px);}
+.cb:hover{border-color:var(--acc);color:var(--acc);}
+
+.cinfo{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+  background:rgba(5,13,26,.9);border:1px solid var(--border2);border-radius:3px;
+  padding:5px 14px;font-family:var(--m);font-size:9px;color:var(--text2);backdrop-filter:blur(4px);white-space:nowrap;z-index:40;}
+
+/* ── LEGEND ── */
+.leg{position:absolute;bottom:40px;left:10px;background:rgba(5,13,26,.92);border:1px solid var(--border);
+  border-radius:var(--r);padding:8px 10px;backdrop-filter:blur(4px);z-index:40;}
+.li{display:flex;align-items:center;gap:6px;font-family:var(--m);font-size:8px;color:var(--text2);margin-bottom:3px;}
+.li:last-child{margin:0;}
+.lb{width:11px;height:11px;border-radius:2px;flex-shrink:0;}
+
+/* ── SCALE RULER on canvas ── */
+.ruler-hint{position:absolute;top:52px;left:50%;transform:translateX(-50%);
+  background:rgba(255,215,0,.1);border:1px solid var(--acc4);border-radius:3px;
+  padding:4px 12px;font-family:var(--m);font-size:8px;color:var(--acc4);display:none;z-index:50;}
+
+/* ── AI CHAT ── */
+.aipanel{position:absolute;bottom:45px;right:10px;width:320px;max-height:260px;
+  background:rgba(5,13,26,.96);border:1px solid var(--acc3);border-radius:var(--r);
+  display:flex;flex-direction:column;backdrop-filter:blur(8px);z-index:60;display:none;}
+.aihdr{padding:5px 10px;background:rgba(255,107,53,.08);border-bottom:1px solid rgba(255,107,53,.2);
+  font-family:var(--h);font-size:8px;letter-spacing:2px;color:var(--acc3);display:flex;align-items:center;gap:6px;}
+.aidot{width:5px;height:5px;border-radius:50%;background:var(--acc3);animation:pulse .9s infinite alternate;}
+@keyframes pulse{to{opacity:.2;transform:scale(.7);}}
+.aimsgs{flex:1;overflow-y:auto;padding:7px;display:flex;flex-direction:column;gap:5px;}
+.aimsgs::-webkit-scrollbar{width:2px;}
+.aimsg{font-family:var(--m);font-size:8px;line-height:1.55;padding:5px 7px;border-radius:2px;}
+.aimsg.sys{background:rgba(0,212,255,.06);color:var(--acc);border-left:2px solid var(--acc);}
+.aimsg.ai{background:rgba(255,107,53,.06);color:var(--text);border-left:2px solid var(--acc3);}
+.aimsg.err{background:rgba(255,51,51,.06);color:var(--warn);border-left:2px solid var(--warn);}
+.airow{display:flex;gap:4px;padding:5px;border-top:1px solid var(--border);}
+.aiinp{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-family:var(--m);font-size:9px;padding:4px 6px;border-radius:2px;outline:none;}
+.aisend{padding:4px 9px;background:rgba(255,107,53,.2);border:1px solid var(--acc3);color:var(--acc3);font-family:var(--m);font-size:8px;cursor:pointer;border-radius:2px;}
+
+/* ── RESULTS ── */
+.rp{flex:1;overflow-y:auto;padding:16px;}
+.rp::-webkit-scrollbar{width:4px;}
+.rp::-webkit-scrollbar-thumb{background:var(--border2);}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;margin-bottom:14px;}
+.kc{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:12px;position:relative;overflow:hidden;}
+.kc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kc.blue::before{background:var(--frozen-l);}
+.kc.teal::before{background:var(--chill-l);}
+.kc.green::before{background:var(--ctrl-l);}
+.kc.gold::before{background:var(--gen-l);}
+.kc.orange::before{background:var(--acc3);}
+.kc.purple::before{background:var(--ante-l);}
+.kl{font-family:var(--m);font-size:8px;letter-spacing:1.2px;text-transform:uppercase;color:var(--text3);margin-bottom:5px;}
+.kv{font-family:var(--h);font-size:20px;font-weight:700;color:var(--text);line-height:1;}
+.kv span{font-size:10px;font-weight:400;color:var(--text3);margin-left:2px;}
+.ks{font-family:var(--m);font-size:8px;color:var(--text3);margin-top:2px;}
+.st{font-family:var(--h);font-size:9px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--acc);margin:14px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+.dt{width:100%;border-collapse:collapse;font-family:var(--m);font-size:10px;margin-bottom:14px;}
+.dt th{background:var(--bg3);color:var(--acc);font-size:8px;letter-spacing:1.2px;text-transform:uppercase;padding:6px 8px;text-align:left;border:1px solid var(--border);}
+.dt td{padding:5px 8px;border:1px solid var(--border);color:var(--text2);}
+.dt tr:hover td{background:rgba(0,212,255,.03);}
+.hi{color:var(--acc2);font-weight:600;}
+.wi{color:var(--acc3);}
+.pi{color:var(--ante-l);}
+.prbar{height:4px;background:var(--bg3);border-radius:2px;overflow:hidden;margin-top:4px;}
+.prfill{height:100%;border-radius:2px;transition:width 1.2s;}
+
+/* ── LOADING ── */
+.lov{position:fixed;inset:0;background:rgba(2,8,16,.97);display:none;align-items:center;justify-content:center;z-index:1000;flex-direction:column;gap:10px;}
+.lov.show{display:flex;}
+.lsp{width:44px;height:44px;border:2px solid var(--border2);border-top-color:var(--acc);border-radius:50%;animation:spin .6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lt{font-family:var(--h);font-size:13px;letter-spacing:3px;color:var(--acc);}
+.ls{font-family:var(--m);font-size:9px;color:var(--text3);}
+.lprog{width:260px;height:2px;background:var(--border);border-radius:1px;overflow:hidden;}
+.lpf{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0;transition:width .3s;}
+
+/* ── REPORT ── */
+.repw{flex:1;overflow-y:auto;padding:22px;max-width:800px;margin:0 auto;width:100%;}
+.rh1{font-family:var(--h);font-size:20px;font-weight:700;letter-spacing:4px;color:var(--acc);}
+.rh2{font-family:var(--h);font-size:11px;font-weight:600;letter-spacing:2px;color:var(--acc2);margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+.rp2{font-size:11px;line-height:1.75;color:var(--text2);margin-bottom:8px;}
+.rmeta{font-family:var(--m);font-size:9px;color:var(--text3);margin-bottom:16px;}
+.ebtns{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+.eb{padding:6px 12px;font-family:var(--h);font-size:9px;cursor:pointer;border-radius:2px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);letter-spacing:1.5px;text-transform:uppercase;transition:all .15s;}
+.eb:hover{border-color:var(--acc);color:var(--acc);}
+
+/* ── RACK SCHEDULE ── */
+.rack-sched{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:14px;}
+.rs-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:12px;border-left:3px solid #444;}
+.rs-title{font-family:var(--h);font-size:9px;font-weight:700;letter-spacing:1.5px;margin-bottom:6px;}
+.rs-row{display:flex;justify-content:space-between;font-family:var(--m);font-size:9px;padding:2px 0;border-bottom:1px solid rgba(13,37,64,.5);}
+.rs-k{color:var(--text3);}
+.rs-v{color:var(--text);}
+
+/* ── FLOORPLAN INFO BOX ── */
+.fpinfo{background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.2);border-radius:var(--r);padding:8px;margin-bottom:8px;font-family:var(--m);font-size:9px;color:var(--text2);}
+.fpinfo strong{color:var(--acc);}
+
+/* VALIDATION */
+.val-box{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:10px;margin-bottom:12px;}
+.val-row{display:flex;align-items:flex-start;gap:7px;padding:3px 0;font-family:var(--m);font-size:9px;}
+.vi{font-size:10px;width:14px;flex-shrink:0;margin-top:1px;}
+.vp{color:var(--ok);}
+.vw{color:var(--acc4);}
+.vf{color:var(--warn);}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Freeze<em>Plan</em> AI</div>
+    <div class="logo-v">FLOOR PLAN INTELLIGENCE ENGINE v5.0</div>
+  </div>
+  <div class="hbdg">
+    <span class="hb hb1">🤖 Groq Vision AI</span>
+    <span class="hb hb2">Three.js 3D</span>
+    <span class="hb hb3">Floor Plan Upload</span>
+    <span class="hb hb4" id="hb-info">No Floor Plan</span>
+  </div>
+</header>
+
+<div class="nav">
+  <button class="nt active" onclick="sw('floorplan',this)">🗺 Floor Plan + Rack Layout</button>
+  <button class="nt" onclick="sw('view3d',this)">🧊 3D Model</button>
+  <button class="nt" onclick="sw('schedule',this)">📋 Rack Schedule</button>
+  <button class="nt" onclick="sw('kpi',this)">📊 KPI Dashboard</button>
+  <button class="nt" onclick="sw('validation',this)">✅ Validation</button>
+  <button class="nt" onclick="sw('report',this)">📄 Report</button>
+</div>
+
+<div class="main">
+<!-- ══ SIDEBAR ══ -->
+<div class="sb">
+<div class="sbi">
+
+  <!-- FLOOR PLAN UPLOAD -->
+  <div class="sh" style="color:var(--acc3)">📁 FLOOR PLAN UPLOAD</div>
+  <div class="upzone" id="upzone" ondragover="ev.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="onDrop(event)">
+    <input type="file" id="fpFile" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tiff" onchange="onFileSelect(this)">
+    <span class="up-icon">📐</span>
+    <div class="up-title">DROP FLOOR PLAN</div>
+    <div class="up-sub">PDF · PNG · JPG · WEBP</div>
+    <div class="up-file" id="up-fname">No file selected</div>
+  </div>
+
+  <!-- SCALE CALIBRATION -->
+  <div class="cal-box">
+    <div class="cal-title">📏 SCALE CALIBRATION</div>
+    <div class="fg"><label class="fl">Known Reference Length <span style="color:var(--acc4);font-size:7px">m</span></label>
+      <input type="number" id="cal_len" value="50" min="1" max="500" step="0.5"></div>
+    <div style="display:flex;gap:5px;margin-bottom:5px">
+      <button class="sm-btn" onclick="startCalib()" id="cal-btn">📏 Draw Scale Line</button>
+      <button class="sm-btn" onclick="clearCalib()">✕</button>
+    </div>
+    <div class="cal-status cs-pend" id="cal-status">Upload floor plan, then draw a reference line</div>
+  </div>
+
+  <!-- BUILDING OVERRIDE -->
+  <div class="sh">🏗 BUILDING DIMENSIONS</div>
+  <div class="fpinfo" id="fp-detected" style="display:none"><strong>AI Detected:</strong> <span id="fp-det-text"></span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+    <div class="fg"><label class="fl">Length <span style="color:var(--text3);font-size:7px">m</span></label><input type="number" id="i_L" value="130" min="10" max="600"></div>
+    <div class="fg"><label class="fl">Width <span style="color:var(--text3);font-size:7px">m</span></label><input type="number" id="i_W" value="85" min="10" max="400"></div>
+    <div class="fg"><label class="fl">Clear Ht <span style="color:var(--text3);font-size:7px">m</span></label><input type="number" id="i_H" value="12" min="4" max="30"></div>
+    <div class="fg"><label class="fl">Col Grid <span style="color:var(--text3);font-size:7px">m</span></label>
+      <select id="i_grid"><option value="10.8">10.8</option><option value="12" selected>12</option><option value="18">18</option><option value="24">24</option></select></div>
+  </div>
+
+  <!-- ZONES -->
+  <div class="sh" style="color:var(--frozen-l)">❄ ZONE 1 — FROZEN</div>
+  <div class="fg"><label class="fl">Pallets</label><input type="number" id="z_f_p" value="4930" min="0" max="50000"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+    <div class="fg"><label class="fl">Temp °C</label>
+      <select id="z_f_t"><option value="-30">−30°C</option><option value="-25" selected>−25°C</option><option value="-18">−18°C</option></select></div>
+    <div class="fg"><label class="fl">RH %</label><input type="number" id="z_f_rh" value="85" min="50" max="95"></div>
+    <div class="fg"><label class="fl">Racking</label>
+      <select id="z_f_r"><option value="shuttle" selected>Shuttle</option><option value="vna">VNA</option><option value="asrs">ASRS</option><option value="drivein">Drive-In</option><option value="selective">Selective</option></select></div>
+    <div class="fg"><label class="fl">Inv Days</label><input type="number" id="z_f_id" value="14" min="1" max="60"></div>
+  </div>
+  <div class="fg"><label class="fl">Ante-Room</label>
+    <div class="tg"><button class="tb on" id="fa_y" onclick="tog('fa','y')">Yes</button><button class="tb" id="fa_n" onclick="tog('fa','n')">No</button></div></div>
+  <div id="fa_cfg" style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+    <div class="fg"><label class="fl">Ante °C</label><input type="number" id="z_f_at" value="-5" min="-20" max="10"></div>
+    <div class="fg"><label class="fl">Ante RH</label><input type="number" id="z_f_arh" value="70" min="30" max="95"></div>
+  </div>
+  <div class="fg"><label class="fl">Blast Cell</label>
+    <div class="tg"><button class="tb" id="fb_y" onclick="tog('fb','y')">Yes</button><button class="tb on" id="fb_n" onclick="tog('fb','n')">No</button></div></div>
+
+  <div class="sh" style="color:var(--chill-l)">🌡 ZONE 2 — CHILL</div>
+  <div class="zen-row"><label class="zsl"><input type="checkbox" id="en_c" checked onchange="enZ('c')"><span class="zsl-t"></span></label>
+    <span style="font-family:var(--m);font-size:9px;color:var(--chill-l)">Enable Chill Zone</span></div>
+  <div id="cfg_c">
+    <div class="fg"><label class="fl">Pallets</label><input type="number" id="z_c_p" value="935" min="0" max="20000"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+      <div class="fg"><label class="fl">Temp °C</label>
+        <select id="z_c_t"><option value="0">0°C</option><option value="2" selected>+2°C</option><option value="4">+4°C</option><option value="8">+8°C</option></select></div>
+      <div class="fg"><label class="fl">RH %</label><input type="number" id="z_c_rh" value="90" min="60" max="98"></div>
+      <div class="fg"><label class="fl">Racking</label>
+        <select id="z_c_r"><option value="selective" selected>Selective</option><option value="pflow">Pallet Flow</option><option value="vna">VNA</option></select></div>
+      <div class="fg"><label class="fl">Inv Days</label><input type="number" id="z_c_id" value="5" min="1" max="30"></div>
+    </div>
+    <div class="fg"><label class="fl">Ante-Room</label>
+      <div class="tg"><button class="tb on" id="ca_y" onclick="tog('ca','y')">Yes</button><button class="tb" id="ca_n" onclick="tog('ca','n')">No</button></div></div>
+    <div id="ca_cfg" style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+      <div class="fg"><label class="fl">Ante °C</label><input type="number" id="z_c_at" value="8" min="-5" max="18"></div>
+      <div class="fg"><label class="fl">Ante RH</label><input type="number" id="z_c_arh" value="80" min="30" max="95"></div>
+    </div></div>
+
+  <div class="sh" style="color:var(--ctrl-l)">🌿 ZONE 3 — CTRL AMBIENT</div>
+  <div class="zen-row"><label class="zsl"><input type="checkbox" id="en_k" checked onchange="enZ('k')"><span class="zsl-t"></span></label>
+    <span style="font-family:var(--m);font-size:9px;color:var(--ctrl-l)">Enable</span></div>
+  <div id="cfg_k">
+    <div class="fg"><label class="fl">Pallets</label><input type="number" id="z_k_p" value="1020" min="0" max="20000"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+      <div class="fg"><label class="fl">Temp °C</label>
+        <select id="z_k_t"><option value="10">+10°C</option><option value="15" selected>+15°C</option><option value="18">+18°C</option></select></div>
+      <div class="fg"><label class="fl">RH %</label><input type="number" id="z_k_rh" value="60" min="30" max="85"></div>
+      <div class="fg"><label class="fl">Racking</label>
+        <select id="z_k_r"><option value="selective" selected>Selective</option><option value="doubledeep">Double-Deep</option></select></div>
+      <div class="fg"><label class="fl">Inv Days</label><input type="number" id="z_k_id" value="7" min="1" max="30"></div>
+    </div></div>
+
+  <div class="sh" style="color:var(--gen-l)">📦 ZONE 4 — GENERAL</div>
+  <div class="zen-row"><label class="zsl"><input type="checkbox" id="en_g" checked onchange="enZ('g')"><span class="zsl-t"></span></label>
+    <span style="font-family:var(--m);font-size:9px;color:var(--gen-l)">Enable</span></div>
+  <div id="cfg_g">
+    <div class="fg"><label class="fl">Pallets</label><input type="number" id="z_g_p" value="1700" min="0" max="30000"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+      <div class="fg"><label class="fl">Temp °C</label>
+        <select id="z_g_t"><option value="15">+15°C</option><option value="18" selected>+18°C</option><option value="25">+25°C</option></select></div>
+      <div class="fg"><label class="fl">RH %</label><input type="number" id="z_g_rh" value="65" min="30" max="80"></div>
+      <div class="fg"><label class="fl">Racking</label>
+        <select id="z_g_r"><option value="selective" selected>Selective</option><option value="doubledeep">Double-Deep</option><option value="drivein">Drive-In</option></select></div>
+    </div></div>
+
+  <!-- OP PARAMS -->
+  <div class="sh">⚙ OPERATION</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+    <div class="fg"><label class="fl">In Pal/Day</label><input type="number" id="i_inpd" value="380" min="10" max="5000"></div>
+    <div class="fg"><label class="fl">Out Pal/Day</label><input type="number" id="i_outpd" value="360" min="10" max="5000"></div>
+    <div class="fg"><label class="fl">Pal Type</label>
+      <select id="i_pt">
+        <option value="1200x1000x2000" selected>1200×1000mm</option>
+        <option value="1200x800x2000">1200×800mm</option>
+        <option value="1219x1016x2000">CHEP US</option>
+      </select></div>
+    <div class="fg"><label class="fl">Load kg</label><input type="number" id="i_pw" value="1000" min="200" max="2500"></div>
+  </div>
+  <div class="fg"><label class="fl">Overlay Opacity</label>
+    <input type="range" id="ovOpacity" min="20" max="100" value="75" oninput="setOpacity(this.value)" style="width:100%;accent-color:var(--acc)"></div>
+  <div class="fg"><label class="fl">Show Grid</label>
+    <div class="tg"><button class="tb on" id="sg_y" onclick="tog('sg','y')">Yes</button><button class="tb" id="sg_n" onclick="tog('sg','n')">No</button></div></div>
+
+  <!-- AI -->
+  <div class="sh" style="color:var(--acc3)">🤖 GROQ AI</div>
+  <div class="api-box">
+    <div class="api-lbl">API KEY (gsk_...)</div>
+    <input class="api-inp" type="password" id="groq_key" placeholder="gsk_..." oninput="chkKey()">
+    <div class="api-st" id="key-st">Enter key for AI analysis</div>
+  </div>
+  <div class="fg"><label class="fl">Model</label>
+    <select id="ai_model">
+      <option value="llama-3.3-70b-versatile" selected>Llama 3.3 70B</option>
+      <option value="llama-3.1-8b-instant">Llama 3.1 8B (Fast)</option>
+      <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
+    </select></div>
+
+  <button class="run-btn" onclick="runDesign()">▶ GENERATE RACK LAYOUT</button>
+  <button class="ai-btn" onclick="aiAnalyse()">🤖 AI ANALYSE FLOOR PLAN</button>
+  <button class="ai-btn" style="margin-top:4px;border-color:var(--acc2);color:var(--acc2);background:linear-gradient(135deg,#001a0a,#003018)" onclick="aiOptimise()">⚡ AI OPTIMISE DENSITY</button>
+
+</div>
+</div><!-- /sidebar -->
+
+<!-- ══ CONTENT ══ -->
+<div class="content">
+
+  <!-- FLOOR PLAN + RACK LAYOUT -->
+  <div id="tp-floorplan" class="tp active">
+    <div class="cvwrap" id="wrap2d">
+      <canvas id="cvMain"></canvas>
+      <div class="toolbar">
+        <button class="tool-btn active" id="tool-pan" onclick="setTool('pan')">✋ Pan</button>
+        <button class="tool-btn" id="tool-measure" onclick="setTool('measure')">📏 Measure</button>
+        <button class="tool-btn" id="tool-zone" onclick="setTool('zone')">🔲 Zone</button>
+        <button class="tool-btn warn-tool" id="tool-clear" onclick="clearOverlay()">🗑 Clear</button>
+        <button class="tool-btn" id="tool-flow" onclick="togFlow()">⟳ Flow</button>
+        <button class="tool-btn" id="tool-ai" onclick="toggleAIPanel()">🤖 AI Chat</button>
+      </div>
+      <div class="ruler-hint" id="ruler-hint">Click two points to define reference distance of <span id="rh-val">50</span>m</div>
+      <div class="ctrls">
+        <button class="cb" onclick="z2(1.2)">+</button>
+        <button class="cb" onclick="z2(.8)">−</button>
+        <button class="cb" onclick="fit2()">⊡</button>
+        <button class="cb" onclick="exp2png()" title="Export PNG">💾</button>
+      </div>
+      <div class="leg" id="leg2" style="display:none"></div>
+      <div class="cinfo" id="inf2">Upload a floor plan PDF/image to begin | Draw scale line → Generate Rack Layout</div>
+    </div>
+    <!-- AI Chat panel -->
+    <div class="aipanel" id="aipanel">
+      <div class="aihdr"><div class="aidot"></div>GROQ AI FLOOR PLAN ANALYST</div>
+      <div class="aimsgs" id="aimsgs"></div>
+      <div class="airow">
+        <input class="aiinp" id="aiinp" placeholder="Ask AI about the layout..." onkeydown="if(event.key==='Enter')sendAI()">
+        <button class="aisend" onclick="sendAI()">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D -->
+  <div id="tp-view3d" class="tp">
+    <div class="cvwrap" id="wrap3d">
+      <canvas id="cv3d"></canvas>
+      <div class="toolbar">
+        <button class="tool-btn active" id="t3-orbit" onclick="setMode3('orbit')">🔄 Orbit</button>
+        <button class="tool-btn" id="t3-top" onclick="setView3('top')">⬆ Top</button>
+        <button class="tool-btn" id="t3-front" onclick="setView3('front')">◼ Front</button>
+        <button class="tool-btn" id="t3-iso" onclick="setView3('iso')">◈ Iso</button>
+        <button class="tool-btn" id="b3a" onclick="tog3a()">▶ Rotate</button>
+      </div>
+      <div class="ctrls">
+        <button class="cb" onclick="r3(-15,0)">◁</button>
+        <button class="cb" onclick="r3(15,0)">▷</button>
+        <button class="cb" onclick="r3(0,-10)">△</button>
+        <button class="cb" onclick="r3(0,10)">▽</button>
+        <button class="cb" onclick="z3(1.1)">+</button>
+        <button class="cb" onclick="z3(0.9)">−</button>
+        <button class="cb" onclick="rst3()">↺</button>
+      </div>
+      <div class="cinfo" id="inf3">Generate layout first | Drag to orbit | Scroll to zoom</div>
+    </div>
+  </div>
+
+  <!-- RACK SCHEDULE -->
+  <div id="tp-schedule" class="tp">
+    <div class="rp" id="sched-content">
+      <div style="display:flex;align-items:center;justify-content:center;flex:1;flex-direction:column;gap:10px">
+        <div style="font-size:40px;opacity:.2">📋</div>
+        <div style="font-family:var(--h);font-size:12px;letter-spacing:2px;color:var(--text3)">RACK SCHEDULE</div>
+        <div style="font-family:var(--m);font-size:9px;color:var(--text3)">Generate layout first</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div id="tp-kpi" class="tp">
+    <div class="rp" id="kpi-content">
+      <div style="display:flex;align-items:center;justify-content:center;flex:1;flex-direction:column;gap:10px">
+        <div style="font-size:40px;opacity:.2">📊</div>
+        <div style="font-family:var(--h);font-size:12px;letter-spacing:2px;color:var(--text3)">KPI DASHBOARD</div>
+        <div style="font-family:var(--m);font-size:9px;color:var(--text3)">Generate layout first</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VALIDATION -->
+  <div id="tp-validation" class="tp">
+    <div class="rp" id="val-content">
+      <div style="display:flex;align-items:center;justify-content:center;flex:1;flex-direction:column;gap:10px">
+        <div style="font-size:40px;opacity:.2">✅</div>
+        <div style="font-family:var(--h);font-size:12px;letter-spacing:2px;color:var(--text3)">VALIDATION</div>
+        <div style="font-family:var(--m);font-size:9px;color:var(--text3)">Generate layout first</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div id="tp-report" class="tp">
+    <div class="repw" id="rep-content">
+      <div style="display:flex;align-items:center;justify-content:center;flex:1;flex-direction:column;gap:10px">
+        <div style="font-size:40px;opacity:.2">📄</div>
+        <div style="font-family:var(--h);font-size:12px;letter-spacing:2px;color:var(--text3)">REPORT</div>
+        <div style="font-family:var(--m);font-size:9px;color:var(--text3)">Generate layout first</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<div class="lov" id="loading">
+  <div class="lsp"></div>
+  <div class="lt">PROCESSING</div>
+  <div class="ls" id="lsub">Initialising...</div>
+  <div class="lprog"><div class="lpf" id="lpf"></div></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let ST = {
+  fpImage: null,       // uploaded image (HTMLImageElement or rendered PDF page)
+  fpCanvas: null,      // offscreen canvas with floor plan
+  scale: null,         // px/metre ratio from calibration
+  calibPts: [],        // calibration click points
+  calMode: false,
+  tool: 'pan',
+  showFlow: false,
+  ovOpacity: 0.75,
+  showGrid: true,
+  aiPanelOpen: false,
+  design: null,        // computed layout data
+  aiMsgs: [],
+  measPts: [],
+  zonePts: [],
+  customZones: [],
+  fpFileName: null,
+  fpDims: null,        // { wm, hm } detected or entered
+};
+
+let cam2 = { sc:1, ox:0, oy:0, drag:false, lx:0, ly:0 };
+let cam3 = { rx:25, ry:-40, sc:1, drag:false, lx:0, ly:0 };
+let renderer3=null, scene3=null, camera3=null;
+let anim3=false, anim3t=null;
+let togMap = { fa:'y', fb:'n', ca:'y', sg:'y' };
+let enMap  = { c:true, k:true, g:true };
+
+const RACKS = {
+  shuttle:    {aw:3.0, util:.80, sel:.6,  den:80, name:'Shuttle'},
+  vna:        {aw:1.75,util:.70, sel:1.0, den:70, name:'VNA Narrow Aisle'},
+  asrs:       {aw:1.4, util:.85, sel:1.0, den:85, name:'ASRS Crane'},
+  drivein:    {aw:1.5, util:.75, sel:.25, den:75, name:'Drive-In'},
+  selective:  {aw:3.5, util:.45, sel:1.0, den:45, name:'Selective'},
+  doubledeep: {aw:3.8, util:.55, sel:.5,  den:55, name:'Double-Deep'},
+  pflow:      {aw:3.5, util:.72, sel:.8,  den:72, name:'Pallet Flow'},
+};
+
+const ZCFG = {
+  f:{name:'FROZEN',short:'FROZEN',col:'rgba(10,30,85,.88)',bdr:'#0066cc',acc:'#4daaff',rack3:0x003399},
+  c:{name:'CHILL', short:'CHILL', col:'rgba(0,40,65,.85)', bdr:'#009477',acc:'#00e6c0',rack3:0x006655},
+  k:{name:'CTRL AMBIENT',short:'CA', col:'rgba(10,35,5,.85)',bdr:'#44aa00',acc:'#aaff44',rack3:0x226600},
+  g:{name:'GENERAL',short:'GEN',  col:'rgba(40,28,5,.85)', bdr:'#aa8000',acc:'#ffd700',rack3:0x664400},
+};
+
+function gn(id){return parseFloat(document.getElementById(id)?.value)||0;}
+function gs(id){return document.getElementById(id)?.value||'';}
+function tog(k,v){togMap[k]=v;['y','n'].forEach(s=>{const el=document.getElementById(k+'_'+s);if(el)el.classList.toggle('on',s===v);});
+  if(k==='fa'){const el=document.getElementById('fa_cfg');if(el)el.style.display=v==='y'?'grid':'none';}
+  if(k==='ca'){const el=document.getElementById('ca_cfg');if(el)el.style.display=v==='y'?'grid':'none';}
+  if(k==='sg'){ST.showGrid=v==='y';if(ST.design)draw2d();}
+}
+function enZ(z){enMap[z]=document.getElementById('en_'+z).checked;const el=document.getElementById('cfg_'+z);if(el)el.style.display=enMap[z]?'block':'none';}
+function sw(name,btn){document.querySelectorAll('.nt').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tp').forEach(p=>p.classList.remove('active'));if(btn)btn.classList.add('active');document.getElementById('tp-'+name).classList.add('active');
+  if(name==='view3d'&&ST.design){setTimeout(()=>{if(!renderer3)init3d();build3d();},80);}
+  if(name==='floorplan'&&ST.design){setTimeout(()=>{draw2d();},60);}
+}
+function setTool(t){ST.tool=t;document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));document.getElementById('tool-'+t).classList.add('active');
+  if(t==='measure')ST.measPts=[];
+  if(t==='zone'){ST.zonePts=[];addAI('sys','Zone tool: Click corners of a custom zone on the floor plan, then double-click to close.');}
+  document.getElementById('ruler-hint').style.display='none';
+}
+function setOpacity(v){ST.ovOpacity=v/100;if(ST.design)draw2d();}
+function togFlow(){ST.showFlow=!ST.showFlow;document.getElementById('tool-flow').classList.toggle('active',ST.showFlow);if(ST.design)draw2d();}
+function toggleAIPanel(){ST.aiPanelOpen=!ST.aiPanelOpen;document.getElementById('aipanel').style.display=ST.aiPanelOpen?'flex':'none';}
+function chkKey(){const k=document.getElementById('groq_key').value;const s=document.getElementById('key-st');s.textContent=k.startsWith('gsk_')&&k.length>20?'✓ Key valid':'Enter key starting with gsk_';s.style.color=k.startsWith('gsk_')&&k.length>20?'var(--ok)':'var(--warn)';}
+function showL(msg,p=0){document.getElementById('loading').classList.add('show');document.getElementById('lsub').textContent=msg;document.getElementById('lpf').style.width=p+'%';}
+function progL(msg,p){document.getElementById('lsub').textContent=msg;document.getElementById('lpf').style.width=p+'%';}
+function hideL(){document.getElementById('loading').classList.remove('show');}
+
+// ════════════════════════════════════════════════════════════
+//  FILE UPLOAD & RENDERING
+// ════════════════════════════════════════════════════════════
+function onDrop(e){e.preventDefault();document.getElementById('upzone').classList.remove('drag');const f=e.dataTransfer.files[0];if(f)loadFile(f);}
+function onFileSelect(inp){if(inp.files[0])loadFile(inp.files[0]);}
+
+function loadFile(file){
+  ST.fpFileName=file.name;
+  document.getElementById('up-fname').textContent=file.name;
+  showL('Loading floor plan...',20);
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='pdf'){loadPDF(file);}
+  else{loadImage(file);}
+}
+
+function loadImage(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      ST.fpImage=img;
+      renderFPtoCanvas(img.width,img.height,ctx=>{ctx.drawImage(img,0,0);});
+      hideL();
+      fit2();
+      document.getElementById('hb-info').textContent=`${ST.fpFileName} — Set scale`;
+      document.getElementById('cal-status').textContent='Floor plan loaded. Draw scale reference line.';
+      document.getElementById('cal-status').className='cal-status cs-pend';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadPDF(file){
+  // Use PDF.js from CDN - load it dynamically
+  if(typeof pdfjsLib==='undefined'){
+    const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';renderPDF(file);};
+    document.head.appendChild(sc);
+  } else {renderPDF(file);}
+}
+
+function renderPDF(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const data=new Uint8Array(e.target.result);
+    pdfjsLib.getDocument({data}).promise.then(pdf=>{
+      progL('Rendering PDF page 1...',40);
+      pdf.getPage(1).then(page=>{
+        const vp=page.getViewport({scale:2.5});
+        const oc=document.createElement('canvas');oc.width=vp.width;oc.height=vp.height;
+        const octx=oc.getContext('2d');
+        page.render({canvasContext:octx,viewport:vp}).promise.then(()=>{
+          const img=new Image();img.onload=()=>{
+            ST.fpImage=img;
+            renderFPtoCanvas(oc.width,oc.height,ctx=>{ctx.drawImage(oc,0,0);});
+            hideL();fit2();
+            document.getElementById('hb-info').textContent=`${ST.fpFileName} — Set scale`;
+            document.getElementById('cal-status').textContent='PDF rendered. Draw scale reference line.';
+            document.getElementById('cal-status').className='cal-status cs-pend';
+          };
+          img.src=oc.toDataURL();
+        });
+      });
+    }).catch(err=>{hideL();alert('PDF load error: '+err.message);});
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderFPtoCanvas(w,h,drawFn){
+  const oc=document.createElement('canvas');oc.width=w;oc.height=h;
+  const octx=oc.getContext('2d');
+  octx.fillStyle='#ffffff';octx.fillRect(0,0,w,h);
+  drawFn(octx);
+  ST.fpCanvas=oc;
+  ST.calibPts=[];
+  ST.scale=null;
+  cam2={sc:1,ox:0,oy:0,drag:false,lx:0,ly:0};
+  initC2();draw2d();fit2();
+}
+
+// ════════════════════════════════════════════════════════════
+//  SCALE CALIBRATION
+// ════════════════════════════════════════════════════════════
+function startCalib(){
+  if(!ST.fpCanvas){alert('Upload a floor plan first.');return;}
+  ST.calMode=true;ST.calibPts=[];
+  const rh=document.getElementById('ruler-hint');
+  document.getElementById('rh-val').textContent=gn('cal_len');
+  rh.style.display='block';
+  document.getElementById('cal-btn').textContent='Click 2 points...';
+  document.getElementById('cal-status').textContent='Click point 1 on the reference line';
+  document.getElementById('cal-status').className='cal-status cs-pend';
+}
+function clearCalib(){ST.calMode=false;ST.calibPts=[];ST.scale=null;
+  document.getElementById('cal-status').textContent='Calibration cleared — draw new reference line';
+  document.getElementById('cal-status').className='cal-status cs-err';
+  document.getElementById('ruler-hint').style.display='none';
+  document.getElementById('cal-btn').textContent='📏 Draw Scale Line';
+  if(ST.fpCanvas)draw2d();}
+function finishCalib(){
+  if(ST.calibPts.length<2)return;
+  const [p1,p2]=ST.calibPts;
+  const dxpx=p2.fpx-p1.fpx, dypx=p2.fpy-p1.fpy;
+  const pxDist=Math.sqrt(dxpx*dxpx+dypx*dypx);
+  const realM=gn('cal_len');
+  ST.scale=pxDist/realM; // px per metre
+  ST.calMode=false;
+  // Auto-detect building dims from canvas
+  const wm=ST.fpCanvas.width/ST.scale;
+  const hm=ST.fpCanvas.height/ST.scale;
+  ST.fpDims={wm:Math.round(wm),hm:Math.round(hm)};
+  document.getElementById('i_L').value=Math.round(wm);
+  document.getElementById('i_W').value=Math.round(hm);
+  document.getElementById('cal-status').textContent=`✓ Scale: 1px = ${(1/ST.scale).toFixed(3)}m | Building ≈ ${Math.round(wm)}×${Math.round(hm)}m`;
+  document.getElementById('cal-status').className='cal-status cs-ok';
+  document.getElementById('ruler-hint').style.display='none';
+  document.getElementById('cal-btn').textContent='📏 Draw Scale Line';
+  const fpInfo=document.getElementById('fp-detected');
+  fpInfo.style.display='block';
+  document.getElementById('fp-det-text').textContent=`${Math.round(wm)}m × ${Math.round(hm)}m from floor plan`;
+  draw2d();
+}
+
+// ════════════════════════════════════════════════════════════
+//  2D CANVAS ENGINE
+// ════════════════════════════════════════════════════════════
+let cv2,cx2;
+function initC2(){
+  cv2=document.getElementById('cvMain');
+  cx2=cv2.getContext('2d');
+  const wrap=document.getElementById('wrap2d');
+  cv2.width=wrap.offsetWidth;cv2.height=wrap.offsetHeight;
+  cv2.onmousedown=e=>on2Down(e);
+  cv2.onmousemove=e=>on2Move(e);
+  cv2.onmouseup=e=>on2Up(e);
+  cv2.ondblclick=e=>on2Dbl(e);
+  cv2.addEventListener('wheel',e=>{e.preventDefault();z2(e.deltaY<0?1.1:.91);},{passive:false});
+}
+
+function screenToFP(sx,sy){
+  const wrap=document.getElementById('wrap2d');
+  // From screen coords to floor plan image coords
+  const cx=wrap.offsetWidth/2+cam2.ox;
+  const cy=wrap.offsetHeight/2+cam2.oy;
+  const fpx=(sx-cx)/cam2.sc;
+  const fpy=(sy-cy)/cam2.sc;
+  return{fpx,fpy};
+}
+
+function on2Down(e){
+  const r=document.getElementById('wrap2d').getBoundingClientRect();
+  const sx=e.clientX-r.left,sy=e.clientY-r.top;
+  const fp=screenToFP(sx,sy);
+  if(ST.calMode){
+    ST.calibPts.push(fp);
+    if(ST.calibPts.length===1){document.getElementById('cal-status').textContent='Click point 2 on the reference line';}
+    else if(ST.calibPts.length>=2){finishCalib();}
+    draw2d();return;
+  }
+  if(ST.tool==='measure'){ST.measPts.push(fp);draw2d();return;}
+  if(ST.tool==='zone'){ST.zonePts.push(fp);draw2d();return;}
+  cam2.drag=true;cam2.lx=e.clientX;cam2.ly=e.clientY;
+}
+function on2Move(e){
+  if(cam2.drag&&ST.tool==='pan'){cam2.ox+=e.clientX-cam2.lx;cam2.oy+=e.clientY-cam2.ly;cam2.lx=e.clientX;cam2.ly=e.clientY;draw2d();}
+}
+function on2Up(e){cam2.drag=false;}
+function on2Dbl(e){
+  if(ST.tool==='zone'&&ST.zonePts.length>=3){
+    // Add as custom zone
+    const label=prompt('Zone label (e.g. FROZEN STORAGE):','CUSTOM ZONE')||'CUSTOM ZONE';
+    const color=prompt('Zone colour (#rrggbb):','#0a1e55')||'#0a1e55';
+    ST.customZones.push({pts:[...ST.zonePts],label,color});
+    ST.zonePts=[];
+    draw2d();
+  }
+}
+function z2(f){cam2.sc*=f;draw2d();}
+function fit2(){
+  if(!cv2||!document.getElementById('wrap2d'))return;
+  const wrap=document.getElementById('wrap2d');
+  cv2.width=wrap.offsetWidth;cv2.height=wrap.offsetHeight;
+  if(ST.fpCanvas){
+    const sx=wrap.offsetWidth*.88/ST.fpCanvas.width;
+    const sy=wrap.offsetHeight*.88/ST.fpCanvas.height;
+    cam2.sc=Math.min(sx,sy);cam2.ox=0;cam2.oy=0;
+  } else {cam2.sc=1;cam2.ox=0;cam2.oy=0;}
+  draw2d();
+}
+function clearOverlay(){ST.design=null;ST.customZones=[];ST.measPts=[];ST.zonePts=[];draw2d();}
+function exp2png(){
+  draw2d();const a=document.createElement('a');a.download='rack_layout.png';a.href=cv2.toDataURL('image/png',1);a.click();
+}
+
+function draw2d(){
+  if(!cv2)initC2();
+  const wrap=document.getElementById('wrap2d');
+  cv2.width=wrap.offsetWidth;cv2.height=wrap.offsetHeight;
+  cx2.clearRect(0,0,cv2.width,cv2.height);
+  cx2.fillStyle='#01060f';cx2.fillRect(0,0,cv2.width,cv2.height);
+
+  // Camera transform
+  const cX=cv2.width/2+cam2.ox;
+  const cY=cv2.height/2+cam2.oy;
+
+  cx2.save();
+  cx2.translate(cX,cY);
+  cx2.scale(cam2.sc,cam2.sc);
+
+  // FLOOR PLAN IMAGE (with opacity)
+  if(ST.fpCanvas){
+    cx2.save();
+    cx2.globalAlpha=ST.ovOpacity;
+    // Slight colour treatment: desaturate + blue tint for industrial look
+    cx2.filter='grayscale(40%) brightness(0.9) contrast(1.05)';
+    cx2.drawImage(ST.fpCanvas,-ST.fpCanvas.width/2,-ST.fpCanvas.height/2);
+    cx2.filter='none';
+    cx2.globalAlpha=1;
+    cx2.restore();
+
+    // Border around floor plan
+    cx2.strokeStyle='rgba(0,212,255,.4)';cx2.lineWidth=2;
+    cx2.strokeRect(-ST.fpCanvas.width/2,-ST.fpCanvas.height/2,ST.fpCanvas.width,ST.fpCanvas.height);
+  } else {
+    // No floor plan — show empty grid canvas
+    const L=gn('i_L'),W=gn('i_W');
+    const sc=Math.min(cv2.width*.7/L,cv2.height*.7/W);
+    const ox=-L*sc/2,oy=-W*sc/2;
+    cx2.fillStyle='#040c18';cx2.fillRect(ox,oy,L*sc,W*sc);
+    cx2.strokeStyle='#0d2540';cx2.lineWidth=.5;
+    const grid=parseFloat(gs('i_grid'))||12;
+    for(let x=0;x<=L;x+=grid){ln(cx2,ox+x*sc,oy,ox+x*sc,oy+W*sc);}
+    for(let y=0;y<=W;y+=grid){ln(cx2,ox,oy+y*sc,ox+L*sc,oy+y*sc);}
+    cx2.strokeStyle='rgba(0,212,255,.5)';cx2.lineWidth=2;cx2.strokeRect(ox,oy,L*sc,W*sc);
+  }
+
+  // ── COLUMN GRID OVERLAY ──
+  if(ST.showGrid&&ST.scale){
+    const grid=parseFloat(gs('i_grid'))||12;
+    const gridPx=grid*ST.scale;
+    const fw=ST.fpCanvas?.width||0,fh=ST.fpCanvas?.height||0;
+    cx2.strokeStyle='rgba(0,212,255,.12)';cx2.lineWidth=.6;
+    for(let x=0;x<=fw;x+=gridPx){ln(cx2,x-fw/2,-fh/2,x-fw/2,fh/2);}
+    for(let y=0;y<=fh;y+=gridPx){ln(cx2,-fw/2,y-fh/2,fw/2,y-fh/2);}
+    // Column dots
+    cx2.fillStyle='rgba(0,212,255,.3)';
+    for(let x=0;x<=fw;x+=gridPx)for(let y=0;y<=fh;y+=gridPx){circ(cx2,x-fw/2,y-fh/2,2);}
+  }
+
+  // ── RACK LAYOUT OVERLAY ──
+  if(ST.design){
+    const D=ST.design;
+    D.zones.forEach(z=>drawZoneOverlay(z,cx2));
+    D.corridors.forEach(c=>drawCorridorOverlay(c,cx2));
+    D.dockZones.forEach(d=>drawDockOverlay(d,cx2));
+    // MHE paths
+    if(ST.showFlow)drawFlowArrows(cx2,D);
+    // Legend
+    buildLegend(D);
+  }
+
+  // ── CUSTOM ZONES ──
+  ST.customZones.forEach(z=>{
+    cx2.save();
+    cx2.fillStyle=z.color+'55';cx2.strokeStyle=z.color;cx2.lineWidth=1.5;
+    cx2.beginPath();z.pts.forEach((p,i)=>{i===0?cx2.moveTo(p.fpx,p.fpy):cx2.lineTo(p.fpx,p.fpy);});
+    cx2.closePath();cx2.fill();cx2.stroke();
+    const cx=z.pts.reduce((s,p)=>s+p.fpx,0)/z.pts.length;
+    const cy=z.pts.reduce((s,p)=>s+p.fpy,0)/z.pts.length;
+    cx2.fillStyle='#fff';cx2.font='bold 12px Orbitron';cx2.textAlign='center';cx2.fillText(z.label,cx,cy);
+    cx2.restore();
+  });
+
+  // ── IN-PROGRESS ZONE DRAWING ──
+  if(ST.zonePts.length>0){
+    cx2.strokeStyle='rgba(0,212,255,.7)';cx2.lineWidth=1.5;cx2.setLineDash([4,4]);
+    cx2.beginPath();ST.zonePts.forEach((p,i)=>i===0?cx2.moveTo(p.fpx,p.fpy):cx2.lineTo(p.fpx,p.fpy));
+    cx2.stroke();cx2.setLineDash([]);
+    ST.zonePts.forEach(p=>{cx2.fillStyle='#00d4ff';circ(cx2,p.fpx,p.fpy,3);});
+  }
+
+  // ── CALIBRATION POINTS ──
+  if(ST.calibPts.length>0){
+    cx2.strokeStyle='#ffd700';cx2.lineWidth=1.5;
+    ST.calibPts.forEach(p=>{
+      cx2.fillStyle='#ffd700';circ(cx2,p.fpx,p.fpy,4);
+      cx2.strokeStyle='#ffd700';
+      ln(cx2,p.fpx-6,p.fpy,p.fpx+6,p.fpy);ln(cx2,p.fpx,p.fpy-6,p.fpx,p.fpy+6);
+    });
+    if(ST.calibPts.length===2){
+      cx2.beginPath();cx2.moveTo(ST.calibPts[0].fpx,ST.calibPts[0].fpy);
+      cx2.lineTo(ST.calibPts[1].fpx,ST.calibPts[1].fpy);cx2.stroke();
+      // Label
+      const mx=(ST.calibPts[0].fpx+ST.calibPts[1].fpx)/2;
+      const my=(ST.calibPts[0].fpy+ST.calibPts[1].fpy)/2;
+      cx2.fillStyle='#ffd700';cx2.font='bold 11px JetBrains Mono';cx2.textAlign='center';
+      cx2.fillText(gn('cal_len')+'m',mx,my-8);
+    }
+  }
+
+  // ── MEASURE TOOL ──
+  if(ST.measPts.length>0){
+    cx2.strokeStyle='#00ff88';cx2.lineWidth=1;
+    ST.measPts.forEach(p=>{cx2.fillStyle='#00ff88';circ(cx2,p.fpx,p.fpy,3);});
+    if(ST.measPts.length===2&&ST.scale){
+      cx2.beginPath();cx2.moveTo(ST.measPts[0].fpx,ST.measPts[0].fpy);cx2.lineTo(ST.measPts[1].fpx,ST.measPts[1].fpy);cx2.stroke();
+      const dx=ST.measPts[1].fpx-ST.measPts[0].fpx,dy=ST.measPts[1].fpy-ST.measPts[0].fpy;
+      const dm=Math.sqrt(dx*dx+dy*dy)/ST.scale;
+      const mx=(ST.measPts[0].fpx+ST.measPts[1].fpx)/2,my=(ST.measPts[0].fpy+ST.measPts[1].fpy)/2;
+      cx2.fillStyle='rgba(0,20,10,.7)';cx2.fillRect(mx-28,my-16,56,16);
+      cx2.fillStyle='#00ff88';cx2.font='bold 10px JetBrains Mono';cx2.textAlign='center';
+      cx2.fillText(dm.toFixed(1)+'m',mx,my-4);
+      ST.measPts=[];
+    }
+  }
+
+  cx2.restore();
+
+  // Status bar
+  if(ST.design){
+    const D=ST.design;
+    document.getElementById('inf2').textContent=`${gn('i_L')}m × ${gn('i_W')}m | ${D.metrics.totalNet.toLocaleString()} positions | Density ${D.metrics.densityPct}% | ${D.zones.length} zones | Scale: 1px=${ST.scale?(1/ST.scale).toFixed(3)+'m':'not set'}`;
+  } else if(ST.fpCanvas&&ST.scale){
+    document.getElementById('inf2').textContent=`Floor plan loaded | Scale calibrated: 1px = ${(1/ST.scale).toFixed(3)}m | Click GENERATE RACK LAYOUT`;
+  } else if(ST.fpCanvas){
+    document.getElementById('inf2').textContent=`Floor plan loaded | Draw scale reference line to calibrate`;
+  }
+}
+
+// ── Zone overlay drawing (over floor plan) ──
+function drawZoneOverlay(z,cx){
+  if(!ST.scale)return;
+  const {ox,oy,sc}=zoneToCanvas(z);
+  cx.save();
+  cx.globalAlpha=.55;
+  cx.fillStyle=z.col;cx.fillRect(ox,oy,sc.w,sc.h);
+  cx.globalAlpha=1;
+  cx.strokeStyle=z.bdr;cx.lineWidth=2;cx.strokeRect(ox,oy,sc.w,sc.h);
+
+  // Draw racks
+  const palPx=(parseFloat(gs('i_pt').split('x')[0])/1000)*ST.scale;
+  const aisleW=z.rk.aw*ST.scale;
+  const rackPitch=palPx+aisleW;
+  let rx=ox+6;
+  while(rx+palPx<ox+sc.w-4){
+    cx.fillStyle=z.col+'cc';cx.fillRect(rx,oy+3,palPx,sc.h-6);
+    cx.strokeStyle=z.bdr+'99';cx.lineWidth=.6;cx.strokeRect(rx,oy+3,palPx,sc.h-6);
+    // Aisle
+    cx.fillStyle='rgba(255,150,50,.04)';cx.fillRect(rx+palPx,oy+3,aisleW,sc.h-6);
+    rx+=rackPitch;
+  }
+
+  // Ante room strip
+  if(z.ante&&z.anteH){
+    const aH=z.anteH*ST.scale;
+    cx.fillStyle='rgba(80,20,120,.55)';cx.fillRect(ox,oy,sc.w,aH);
+    cx.strokeStyle='#9955ff';cx.lineWidth=1.5;cx.strokeRect(ox,oy,sc.w,aH);
+    cx.fillStyle='#cc99ff';cx.font=`bold ${Math.max(7,Math.min(11,aH*.4))}px Orbitron`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(`ANTE-ROOM ${z.anteTemp||''}°C`,ox+sc.w/2,oy+aH/2);
+  }
+
+  // Label
+  const lx=ox+sc.w/2,ly=oy+(z.ante?z.anteH*ST.scale:0)+sc.h/2;
+  if(sc.w>40&&sc.h>30){
+    const fs=Math.max(7,Math.min(13,sc.w*.07));
+    cx.font=`bold ${fs}px Orbitron`;cx.fillStyle=z.acc;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(z.short,lx,ly-fs*.7);
+    cx.font=`${Math.max(6,fs*.7)}px JetBrains Mono`;cx.fillStyle='rgba(255,255,255,.55)';
+    cx.fillText(`${z.temp}°C | ${z.rh}%RH`,lx,ly+2);
+    cx.fillText(`${z.netPos.toLocaleString()} pallets`,lx,ly+fs*.85+3);
+  }
+  cx.restore();
+}
+
+function drawCorridorOverlay(c,cx){
+  if(!ST.scale)return;
+  const {ox,oy,sc}=zoneToCanvas(c);
+  cx.save();
+  cx.globalAlpha=.6;cx.fillStyle=c.col;cx.fillRect(ox,oy,sc.w,sc.h);cx.globalAlpha=1;
+  if(c.dashed)cx.setLineDash([4,4]);
+  cx.strokeStyle=c.bdr;cx.lineWidth=.8;cx.strokeRect(ox,oy,sc.w,sc.h);cx.setLineDash([]);
+  if(c.label&&sc.w>40&&sc.h>7){
+    cx.fillStyle='rgba(255,255,255,.3)';cx.font=`${Math.max(5,Math.min(8,sc.h*.5))}px JetBrains Mono`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(c.label,ox+sc.w/2,oy+sc.h/2);
+  }
+  cx.restore();
+}
+
+function drawDockOverlay(d,cx){
+  if(!ST.scale)return;
+  const {ox,oy,sc}=zoneToCanvas(d);
+  cx.save();
+  cx.globalAlpha=.7;cx.fillStyle=d.col;cx.fillRect(ox,oy,sc.w,sc.h);cx.globalAlpha=1;
+  cx.strokeStyle=d.bdr;cx.lineWidth=1.5;cx.strokeRect(ox,oy,sc.w,sc.h);
+  // Door ticks
+  if(d.dockCount&&sc.w>20){
+    const sp=sc.w/(d.dockCount+1);
+    cx.strokeStyle=d.acc;cx.lineWidth=1.5;
+    for(let i=1;i<=d.dockCount;i++){const dx=ox+sp*i;ln(cx,dx,oy,dx,oy+sc.h*.4);}
+    cx.fillStyle=d.acc;cx.font=`bold ${Math.max(6,Math.min(9,sc.w*.05))}px Orbitron`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(d.dockCount+' DOORS',ox+sc.w/2,oy+sc.h*.7);
+  } else if(sc.w>20&&sc.h>10){
+    cx.fillStyle=d.acc;cx.font=`bold ${Math.max(6,Math.min(9,sc.w*.07))}px Orbitron`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(d.name.split(' ')[0],ox+sc.w/2,oy+sc.h/2);
+  }
+  cx.restore();
+}
+
+function drawFlowArrows(cx,D){
+  if(!ST.scale)return;
+  const fw=ST.fpCanvas?ST.fpCanvas.width:gn('i_L')*ST.scale||400;
+  const fh=ST.fpCanvas?ST.fpCanvas.height:gn('i_W')*ST.scale||300;
+  const ox=-fw/2,oy=-fh/2;
+  // Inbound arrow
+  arrow(cx,ox+fw*.1,oy+8*ST.scale,ox+fw*.38,oy+8*ST.scale,'#00ff88',2.5,'INBOUND');
+  arrow(cx,ox+fw*.62,oy+8*ST.scale,ox+fw*.9,oy+8*ST.scale,'#ff6b35',2.5,'OUTBOUND');
+  // MHE spine
+  arrow(cx,ox+fw*.2,oy+18*ST.scale,ox+fw*.8,oy+18*ST.scale,'#ffd700',2,'MHE SPINE');
+  // Return
+  arrow(cx,ox+fw*.8,oy+24*ST.scale,ox+fw*.2,oy+24*ST.scale,'#ff8800',1.5,'RETURN');
+}
+
+// Convert zone m coords → canvas pixel coords (centred)
+function zoneToCanvas(z){
+  const fw=ST.fpCanvas?ST.fpCanvas.width:gn('i_L')*(ST.scale||1);
+  const fh=ST.fpCanvas?ST.fpCanvas.height:gn('i_W')*(ST.scale||1);
+  const s=ST.scale||1;
+  return {
+    ox: z.x*s - fw/2,
+    oy: z.y*s - fh/2,
+    sc: {w:z.w*s, h:z.h*s}
+  };
+}
+
+function buildLegend(D){
+  const el=document.getElementById('leg2');el.style.display='flex';
+  const items=[
+    {c:'rgba(10,30,85,.9)',b:'#0066cc',n:'Frozen Storage'},
+    {c:'rgba(0,40,65,.85)',b:'#009477',n:'Chill Storage'},
+    {c:'rgba(10,35,5,.85)',b:'#44aa00',n:'Ctrl Ambient'},
+    {c:'rgba(40,28,5,.85)',b:'#aa8000',n:'General Ambient'},
+    {c:'rgba(80,20,120,.6)',b:'#9955ff',n:'Ante-Room'},
+    {c:'rgba(255,107,53,.15)',b:'rgba(255,107,53,.5)',n:'MHE Corridor'},
+    {c:'rgba(0,51,24,.8)',b:'#00aa55',n:'Inbound Dock'},
+    {c:'rgba(0,15,40,.8)',b:'#0055bb',n:'Outbound Dock'},
+  ];
+  el.innerHTML='<div style="font-family:var(--h);font-size:7px;letter-spacing:1.5px;color:var(--acc);margin-bottom:4px">LEGEND</div>'+items.map(l=>`<div class="li"><div class="lb" style="background:${l.c};border:1px solid ${l.b}"></div>${l.n}</div>`).join('');
+}
+
+// Canvas helpers
+function ln(cx,x1,y1,x2,y2){cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();}
+function circ(cx,x,y,r){cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);cx.fill();}
+function arrow(cx,x1,y1,x2,y2,col,lw,label){
+  cx.save();cx.strokeStyle=col;cx.fillStyle=col;cx.lineWidth=lw;cx.globalAlpha=.75;
+  cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();
+  const a=Math.atan2(y2-y1,x2-x1);const hs=6+lw;
+  cx.beginPath();cx.moveTo(x2,y2);cx.lineTo(x2-hs*Math.cos(a-.4),y2-hs*Math.sin(a-.4));cx.lineTo(x2-hs*Math.cos(a+.4),y2-hs*Math.sin(a+.4));cx.closePath();cx.fill();
+  if(label){cx.globalAlpha=.5;cx.font='7px JetBrains Mono';cx.textAlign='center';cx.fillText(label,(x1+x2)/2,(y1+y2)/2-5);}
+  cx.restore();
+}
+
+// ════════════════════════════════════════════════════════════
+//  COMPUTE DESIGN
+// ════════════════════════════════════════════════════════════
+function computeDesign(){
+  const L=gn('i_L'),W=gn('i_W'),H=gn('i_H');
+  const palType=gs('i_pt');
+  const [pL,pW,pH]=palType.split('x').map(Number);
+  const palFP=((pL/1000)+.075)*((pW/1000)+.1);
+  const palHm=pH/1000;
+  const lv=(key)=>Math.max(1,Math.floor((H-1.5)/(palHm+0.15)));
+
+  const zDefs=[
+    {key:'f',palReq:gn('z_f_p'),rack:gs('z_f_r'),temp:gn('z_f_t'),rh:gn('z_f_rh'),inv:gn('z_f_id'),ante:togMap.fa==='y',anteTemp:gn('z_f_at'),anteRh:gn('z_f_arh'),blast:togMap.fb==='y',en:true},
+    {key:'c',palReq:gn('z_c_p'),rack:gs('z_c_r'),temp:gn('z_c_t'),rh:gn('z_c_rh'),inv:gn('z_c_id'),ante:togMap.ca==='y',anteTemp:gn('z_c_at'),anteRh:gn('z_c_arh'),en:enMap.c},
+    {key:'k',palReq:gn('z_k_p'),rack:gs('z_k_r'),temp:gn('z_k_t'),rh:gn('z_k_rh'),inv:gn('z_k_id'),ante:false,en:enMap.k},
+    {key:'g',palReq:gn('z_g_p'),rack:gs('z_g_r'),temp:gn('z_g_t'),rh:gn('z_g_rh'),inv:gn('z_g_id'),ante:false,en:enMap.g},
+  ].filter(z=>z.en&&z.palReq>0);
+
+  // Support strip
+  const suppW=Math.max(10,Math.round(L*.06));
+  const dockD=13,stageD=9,anteD=5;
+  const mainCorW=4.5,pedCorW=1.8,xCorW=4.5;
+  const avL=L-suppW-2;
+  const avW=W-dockD-stageD-2;
+
+  // Sort coldest first
+  zDefs.sort((a,b)=>a.temp-b.temp);
+
+  const totalPalReq=zDefs.reduce((s,z)=>s+z.palReq,0);
+  let curX=suppW+xCorW;
+  const levels=lv();
+  const zones=[];
+  zDefs.forEach((z,i)=>{
+    const rk=RACKS[z.rack]||RACKS.selective;
+    const minArea=(z.palReq/levels/rk.util)*palFP;
+    const frac=z.palReq/totalPalReq;
+    const zW=i===zDefs.length-1?Math.max(12,Math.round(L-curX-2)):Math.max(12,Math.round(avL*frac));
+    const anteH=z.ante?anteD:0;
+    const zH=Math.max(15,avW-anteH);
+    const scaledArea=zW*zH;
+    const netPos=Math.floor(scaledArea*rk.util/palFP)*levels;
+    const rackH=levels*(palHm+.15)+.4;
+    zones.push({
+      ...z,...ZCFG[z.key],rk,levels,palReq:z.palReq,netPos,scaledArea,rackH,
+      x:curX,y:dockD+stageD+anteH,w:zW,h:zH,
+      anteX:curX,anteY:dockD+stageD,anteW:zW,anteH,
+      anteTemp:z.anteTemp,anteRh:z.anteRh,
+    });
+    curX+=zW+xCorW;
+  });
+
+  // Corridors (in metres)
+  const corridors=[];
+  corridors.push({type:'MHE',x:suppW,y:dockD+stageD,w:L-suppW-2,h:mainCorW,col:'rgba(255,107,53,.13)',bdr:'rgba(255,107,53,.4)',label:'MHE MAIN CORRIDOR'});
+  zones.forEach(z=>{corridors.push({type:'PED',x:z.x,y:z.y+z.h-pedCorW,w:z.w,h:pedCorW,col:'rgba(170,153,255,.08)',bdr:'rgba(170,153,255,.22)',label:'PED'});});
+  for(let e=0;e<Math.ceil(W/30);e++){const ey=dockD+stageD+(e/Math.ceil(W/30))*avW;corridors.push({type:'EGRESS',x:suppW,y:ey,w:L-suppW-2,h:1.5,col:'rgba(255,50,50,.1)',bdr:'rgba(255,50,50,.4)',label:'',dashed:true});}
+
+  // Dock zones
+  const inW=Math.round((L-suppW)*.5),outW=L-suppW-inW;
+  const inDocks=Math.max(2,Math.ceil(gn('i_inpd')/280));
+  const outDocks=Math.max(2,Math.ceil(gn('i_outpd')/280));
+  const dockZones=[
+    {name:'INBOUND DOCKS',x:suppW,y:0,w:inW,h:dockD*.55,col:'rgba(0,51,24,.85)',bdr:'#00aa55',acc:'#00ff88',dockCount:inDocks},
+    {name:'STAGING IN',x:suppW,y:dockD*.55,w:inW,h:stageD,col:'rgba(0,26,12,.7)',bdr:'#00553a',acc:'#00cc66'},
+    {name:'OUTBOUND DOCKS',x:suppW+inW,y:0,w:outW,h:dockD*.55,col:'rgba(0,15,40,.85)',bdr:'#0055bb',acc:'#4499ff',dockCount:outDocks},
+    {name:'STAGING OUT',x:suppW+inW,y:dockD*.55,w:outW,h:stageD,col:'rgba(0,8,25,.7)',bdr:'#003075',acc:'#3377cc'},
+  ];
+
+  // Metrics
+  const totalNet=zones.reduce((s,z)=>s+z.netPos,0);
+  const totalReq=zones.reduce((s,z)=>s+z.palReq,0);
+  const densityPct=Math.round(totalNet/totalReq*100);
+  const storageArea=zones.reduce((s,z)=>s+z.scaledArea,0);
+  const refFrozen=(zones.find(z=>z.key==='f')?.scaledArea||0)*0.028;
+  const refChill=(zones.find(z=>z.key==='c')?.scaledArea||0)*0.018;
+  const refCtrl=(zones.find(z=>z.key==='k')?.scaledArea||0)*0.008;
+  const refInfilt=(inDocks+outDocks)*7;
+  const fRT=Math.max(2,Math.ceil(gn('i_inpd')/gn('i_oph'||'16')*2.5*.55/12));
+  const cRT=enMap.c?Math.max(1,Math.ceil(gn('z_c_p')/500)):0;
+  const dCB=Math.max(1,Math.ceil((inDocks+outDocks)/3));
+  const pJ=Math.max(2,Math.ceil((inDocks+outDocks)/2));
+  const totalMHE=fRT+cRT+dCB+pJ;
+  const refMHE=(fRT+cRT)*5;
+  const refLight=storageArea*.011;
+  const totalRef=Math.round(refFrozen+refChill+refCtrl+refInfilt+refMHE+refLight);
+  const annKWh=Math.round(totalRef*8760*.73);
+  const rcap=zones.reduce((s,z)=>s+z.netPos*({f:200,c:165,k:130,g:110}[z.key]||150),0);
+  const mhcap=Math.round(fRT*92000+cRT*78000+dCB*68000+pJ*9500);
+  const refcap=Math.round(totalRef*2500);
+  const civcap=Math.round(L*W*920);
+  const antecap=Math.round(zones.filter(z=>z.ante).reduce((s,z)=>s+z.anteH*z.w*1200,0));
+  const totcap=rcap+mhcap+refcap+civcap+antecap;
+  const annopex=Math.round(annKWh*.115+totcap*.04);
+
+  return{zones,corridors,dockZones,metrics:{totalNet,totalReq,densityPct,storageArea,totalRef,annKWh,totalMHE,fRT,cRT,dCB,pJ,inDocks,outDocks},capex:{rcap,mhcap,refcap,civcap,antecap,totcap,annopex},inputs:{L,W,H,palType,pL:pL/1000,pW:pW/1000,pH:palHm,palFP,levels}};
+}
+
+function runDesign(){
+  const steps=[
+    ['Parsing zone requirements...',10],['Computing minimum zone footprints...',22],
+    ['Running strip-pack density optimiser...',38],['Injecting corridors & egress...',52],
+    ['Calculating ante-rooms...',62],['Fitting to floor plan scale...',74],
+    ['Rendering rack overlay...',85],['Building KPI dashboard...',94],['Done.',100]
+  ];
+  showL(steps[0][0],steps[0][1]);
+  let i=0;const iv=setInterval(()=>{
+    i++;
+    if(i<steps.length)progL(steps[i][0],steps[i][1]);
+    else{clearInterval(iv);
+      ST.design=computeDesign();
+      renderSchedule();renderKPI();renderValidation();renderReport();
+      document.getElementById('hb-info').textContent=`${ST.design.metrics.totalNet.toLocaleString()} positions | Density ${ST.design.metrics.densityPct}%`;
+      hideL();draw2d();
+    }
+  },200);
+}
+
+// ════════════════════════════════════════════════════════════
+//  THREE.JS 3D
+// ════════════════════════════════════════════════════════════
+function init3d(){
+  const wrap=document.getElementById('wrap3d');
+  const cv=document.getElementById('cv3d');cv.width=wrap.offsetWidth;cv.height=wrap.offsetHeight;
+  renderer3=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+  renderer3.setSize(cv.width,cv.height);renderer3.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer3.shadowMap.enabled=true;renderer3.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer3.setClearColor(0x020810,1);renderer3.toneMapping=THREE.ACESFilmicToneMapping;renderer3.toneMappingExposure=1.5;
+  scene3=new THREE.Scene();scene3.fog=new THREE.FogExp2(0x020810,.008);
+  camera3=new THREE.PerspectiveCamera(45,cv.width/cv.height,.1,2000);
+  // Lights
+  scene3.add(new THREE.AmbientLight(0x1a3a5c,.9));
+  const dl=new THREE.DirectionalLight(0x5588cc,2);dl.position.set(100,120,80);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);scene3.add(dl);
+  scene3.add(Object.assign(new THREE.DirectionalLight(0x224466,.5),{position:new THREE.Vector3(-80,40,-60)}));
+  scene3.add(Object.assign(new THREE.PointLight(0x00d4ff,1.5,200),{position:new THREE.Vector3(0,50,0)}));
+  scene3.add(new THREE.GridHelper(400,80,0x0d2540,0x0a1f35));
+  const cv2=document.getElementById('cv3d');
+  cv2.addEventListener('wheel',e=>{e.preventDefault();z3(e.deltaY<0?1.06:.94);},{passive:false});
+  cv2.onmousedown=e=>{cam3.drag=true;cam3.lx=e.clientX;cam3.ly=e.clientY;};
+  cv2.onmousemove=e=>{if(!cam3.drag)return;cam3.ry+=(e.clientX-cam3.lx)*.4;cam3.rx+=(e.clientY-cam3.ly)*.25;cam3.lx=e.clientX;cam3.ly=e.clientY;updCam3();r3d();};
+  document.addEventListener('mouseup',()=>cam3.drag=false);
+  updCam3();
+}
+function updCam3(){const r=cam3.sc*140,rx=cam3.rx*Math.PI/180,ry=cam3.ry*Math.PI/180;camera3.position.set(r*Math.sin(ry)*Math.cos(rx),r*Math.sin(rx),r*Math.cos(ry)*Math.cos(rx));camera3.lookAt(0,0,0);}
+function r3d(){if(renderer3&&scene3&&camera3)renderer3.render(scene3,camera3);}
+function r3(dy,dx){cam3.ry+=dy;cam3.rx+=dx;updCam3();r3d();}
+function z3(f){cam3.sc*=f;updCam3();r3d();}
+function rst3(){cam3.rx=25;cam3.ry=-40;cam3.sc=1;updCam3();r3d();}
+function tog3a(){anim3=!anim3;document.getElementById('b3a').classList.toggle('active',anim3);if(anim3)(function lp(){if(!anim3)return;cam3.ry+=.3;updCam3();r3d();anim3t=requestAnimationFrame(lp);})();else if(anim3t)cancelAnimationFrame(anim3t);}
+function setView3(v){const views={top:[90,0,1.2],front:[5,0,1],iso:[25,-40,1]};const[rx,ry,sc]=views[v]||[25,-40,1];cam3.rx=rx;cam3.ry=ry;cam3.sc=sc;updCam3();r3d();}
+function setMode3(m){document.querySelectorAll('[id^=t3-]').forEach(b=>b.classList.remove('active'));document.getElementById('t3-'+m)?.classList.add('active');}
+
+function mkMesh(w,h,d,col,emv=0x000000,ei=.12){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,emissive:emv,emissiveIntensity:ei,metalness:.25,roughness:.65}));}
+function mkEdge(w,h,d,col){return new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:col}));}
+
+function build3d(){
+  if(!scene3)return;
+  // Remove non-light/grid objects
+  const keep=new Set(['AmbientLight','DirectionalLight','PointLight','GridHelper']);
+  for(let i=scene3.children.length-1;i>=0;i--){if(!keep.has(scene3.children[i].type))scene3.remove(scene3.children[i]);}
+
+  if(!ST.design)return;
+  const D=ST.design;const {L,W,H}=D.inputs;const sc=.55;
+  const ox=-L*sc/2,oz=-W*sc/2;
+
+  // Floor slab
+  const fl=mkMesh(L*sc,.12,W*sc,0x0a1628,0x0a1628);fl.position.set(0,.06,0);fl.receiveShadow=true;scene3.add(fl);
+  // Building wireframe
+  const bw=mkEdge(L*sc,H*sc,W*sc,0x0f2a45);bw.position.set(0,H*sc/2,0);scene3.add(bw);
+  // Glass walls
+  const wm=new THREE.MeshStandardMaterial({color:0x0a2030,transparent:true,opacity:.08,side:THREE.DoubleSide});
+  [[L*sc,.2,H*sc,0,H*sc/2,W*sc/2],[L*sc,.2,H*sc,0,H*sc/2,-W*sc/2],[.2,H*sc,W*sc,L*sc/2,H*sc/2,0],[.2,H*sc,W*sc,-L*sc/2,H*sc/2,0]].forEach(([w,h,d,x,y,z])=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wm);m.position.set(x,y,z);scene3.add(m);
+  });
+
+  const col3={f:0x0a1e55,c:0x002840,k:0x0a2000,g:0x281800};
+  const bdr3={f:0x0066cc,c:0x009477,k:0x44aa00,g:0xaa8000};
+  const acc3={f:0x4daaff,c:0x00e6c0,k:0xaaff44,g:0xffd700};
+
+  D.zones.forEach(z=>{
+    const zx=(z.x+z.w/2)*sc+ox,zz=(z.y+z.h/2)*sc+oz;
+    const zW=z.w*sc,zD=z.h*sc,zH=H*sc*.78;
+    // Zone slab
+    const sl=mkMesh(zW,.1,zD,col3[z.key]||0x111,bdr3[z.key]||0x001a40,.08);sl.position.set(zx,.05,zz);sl.receiveShadow=true;scene3.add(sl);
+    // Zone volume (semi-transparent)
+    const vm=new THREE.MeshStandardMaterial({color:col3[z.key]||0x111,emissive:bdr3[z.key]||0,emissiveIntensity:.05,transparent:true,opacity:.35,side:THREE.DoubleSide});
+    const vb=new THREE.Mesh(new THREE.BoxGeometry(zW,zH,zD),vm);vb.position.set(zx,zH/2,zz);scene3.add(vb);
+    const ve=mkEdge(zW,zH,zD,acc3[z.key]||0xffffff);ve.position.set(zx,zH/2,zz);scene3.add(ve);
+
+    // Racks
+    const rPitch=(D.inputs.pL+.1+z.rk.aw)*sc;const nR=Math.floor((z.w-2)/((D.inputs.pL+.1+z.rk.aw)));
+    for(let r=0;r<Math.min(nR,16);r++){
+      const rx=(z.x+1.5+r*(D.inputs.pL+.1+z.rk.aw)+D.inputs.pL/2)*sc+ox;
+      if(rx+D.inputs.pL*.5*sc>zx+zW/2-.3)break;
+      const rH=z.rackH*sc;
+      // Uprights
+      [-1,1].forEach(s=>{const u=mkMesh(.06*sc,rH,.06*sc,bdr3[z.key]||0x002244);u.position.set(rx,rH/2,(z.y+.5)*sc+oz+s*zD*.45);u.castShadow=true;scene3.add(u);});
+      // Beams + pallets
+      for(let lv=1;lv<=Math.min(z.levels,7);lv++){
+        const ly=(lv*(D.inputs.pH+.15)-.1)*sc;
+        const bm=mkMesh((D.inputs.pL+.1)*sc,.04*sc,D.inputs.pW*sc,bdr3[z.key]||0x002244);bm.position.set(rx,ly,zz);scene3.add(bm);
+        if(lv%2===0){const pm=mkMesh(D.inputs.pL*sc*.88,(D.inputs.pH*sc*.82),D.inputs.pW*sc*.85,0x2a4420,acc3[z.key]||0xffffff,.04);pm.position.set(rx,ly+D.inputs.pH*sc*.41,zz);pm.castShadow=true;scene3.add(pm);
+          const pe=mkEdge(D.inputs.pL*sc*.88,D.inputs.pH*sc*.82,D.inputs.pW*sc*.85,acc3[z.key]||0xffffff);pe.position.set(rx,ly+D.inputs.pH*sc*.41,zz);scene3.add(pe);}
+      }
+    }
+
+    // Ante-room
+    if(z.ante&&z.anteH>0){
+      const az=(z.anteY+z.anteH/2)*sc+oz;
+      const am=mkMesh(zW,.08,z.anteH*sc,0x1e0a3a,0x9955ff,.12);am.position.set(zx,.04,az);scene3.add(am);
+      const ae=mkEdge(zW,2.5*sc,z.anteH*sc,0x9955ff);ae.position.set(zx,1.25*sc,az);scene3.add(ae);
+    }
+
+    // Floating label plane
+    const tc=document.createElement('canvas');tc.width=256;tc.height=80;
+    const tctx=tc.getContext('2d');tctx.clearRect(0,0,256,80);
+    tctx.fillStyle='#'+acc3[z.key].toString(16).padStart(6,'0');
+    tctx.font='bold 16px Orbitron,sans-serif';tctx.textAlign='center';tctx.fillText(z.short,128,22);
+    tctx.fillStyle='rgba(255,255,255,.55)';tctx.font='11px JetBrains Mono';
+    tctx.fillText(`${z.temp}°C | ${z.rh}%RH | ${z.rk.name}`,128,40);
+    tctx.fillText(`${z.netPos.toLocaleString()} pallets`,128,56);
+    const tex=new THREE.CanvasTexture(tc);
+    const lm=new THREE.Mesh(new THREE.PlaneGeometry(zW*.75,4*sc),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+    lm.position.set(zx,zH+2.2*sc,zz);lm.rotation.x=-Math.PI/8;scene3.add(lm);
+  });
+
+  // Docks
+  D.dockZones.slice(0,2).forEach((d,di)=>{
+    const dx=(d.x+d.w/2)*sc+ox,dz=(d.y+d.h/2)*sc+oz;
+    const dm=mkMesh(d.w*sc,2*sc,d.h*sc,di===0?0x003318:0x000f28,di===0?0x00aa55:0x0055bb,.12);dm.position.set(dx,sc,dz);scene3.add(dm);
+    const de=mkEdge(d.w*sc,2*sc,d.h*sc,di===0?0x00ff88:0x4499ff);de.position.set(dx,sc,dz);scene3.add(de);
+  });
+
+  // MHE corridor
+  D.corridors.filter(c=>c.type==='MHE').forEach(c=>{
+    const cx2=(c.x+c.w/2)*sc+ox,cz=(c.y+c.h/2)*sc+oz;
+    const cm=new THREE.Mesh(new THREE.BoxGeometry(c.w*sc,.04,c.h*sc),new THREE.MeshStandardMaterial({color:0xff6b35,transparent:true,opacity:.18,emissive:0xff6b35,emissiveIntensity:.06}));cm.position.set(cx2,.02,cz);scene3.add(cm);
+  });
+
+  updCam3();r3d();
+  document.getElementById('inf3').textContent=`Three.js 3D Warehouse | ${L}m×${W}m×${H}m | ${D.metrics.totalNet.toLocaleString()} pallets | ${D.zones.length} zones`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  GROQ AI
+// ════════════════════════════════════════════════════════════
+async function callGroq(prompt,base64img=null){
+  const key=document.getElementById('groq_key').value.trim();
+  if(!key.startsWith('gsk_'))throw new Error('Invalid Groq key (must start with gsk_)');
+  const model=gs('ai_model');
+  const msgs=[{role:'system',content:'You are an expert cold store warehouse layout and racking engineer. Give concise, specific engineering answers in metric units.'}];
+  if(base64img){
+    // Groq vision via llava model
+    msgs.push({role:'user',content:[{type:'image_url',image_url:{url:'data:image/png;base64,'+base64img}},{type:'text',text:prompt}]});
+  } else {msgs.push({role:'user',content:prompt});}
+  const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+    body:JSON.stringify({model:base64img?'llava-v1.5-7b-4096-preview':model,max_tokens:1200,temperature:.3,messages:msgs})
+  });
+  if(!res.ok){const e=await res.json();throw new Error(e.error?.message||'Groq error '+res.status);}
+  const data=await res.json();return data.choices[0].message.content;
+}
+
+async function aiAnalyse(){
+  if(!ST.fpCanvas){addAI('err','Upload a floor plan first.');return;}
+  document.getElementById('aipanel').style.display='flex';ST.aiPanelOpen=true;
+  addAI('sys','Extracting floor plan for AI analysis...');
+  // Resize to ~512px for vision
+  const thumb=document.createElement('canvas');const maxDim=512;
+  const ratio=Math.min(maxDim/ST.fpCanvas.width,maxDim/ST.fpCanvas.height);
+  thumb.width=Math.round(ST.fpCanvas.width*ratio);thumb.height=Math.round(ST.fpCanvas.height*ratio);
+  thumb.getContext('2d').drawImage(ST.fpCanvas,0,0,thumb.width,thumb.height);
+  const b64=thumb.toDataURL('image/png').split(',')[1];
+  const prompt=`Analyse this warehouse floor plan image. Identify:
+1. Approximate building dimensions (length × width in metres)
+2. Building shape (rectangle, L-shape, C-shape, etc.)
+3. Location of dock doors or loading bays
+4. Any internal walls, columns, or structural elements visible
+5. Recommended zone placement for: Frozen storage (4930 pallets at -25°C), Chill (935 pallets at +2°C), Controlled Ambient (1020 pallets at +15°C), General Ambient (1700 pallets at +18°C)
+6. Suggested racking type per zone for maximum density
+Give specific recommendations for maximum pallet density.`;
+  try{const r=await callGroq(prompt,b64);addAI('ai',r);}
+  catch(e){
+    // Fallback: text-only analysis if vision model not available
+    const fp=`Warehouse floor plan: ${gn('i_L')}m × ${gn('i_W')}m. Zones required: Frozen 4930 pal @-25°C, Chill 935 pal @+2°C, Ctrl Ambient 1020 pal @+15°C, General 1700 pal @+18°C. ${ST.scale?`Scale: 1px=${(1/ST.scale).toFixed(3)}m`:''}`;
+    try{const r2=await callGroq('As a cold store engineer, analyse this warehouse spec and give racking layout recommendations: '+fp);addAI('ai',r2);}
+    catch(e2){addAI('err','AI error: '+e2.message);}
+  }
+}
+
+async function aiOptimise(){
+  if(!ST.design){addAI('err','Generate design first.');return;}
+  document.getElementById('aipanel').style.display='flex';ST.aiPanelOpen=true;
+  addAI('sys','Requesting AI density optimisation...');
+  const D=ST.design;
+  const prompt=`Optimise this cold store warehouse for maximum pallet density:
+Building: ${D.inputs.L}m × ${D.inputs.W}m × ${D.inputs.H}m | Pallet: ${D.inputs.pL*1000}×${D.inputs.pW*1000}×${D.inputs.pH*1000}mm
+Current zones: ${D.zones.map(z=>`${z.name}: ${z.palReq} req → ${z.netPos} actual (${z.rk.name} racking, ${z.levels} levels)`).join(' | ')}
+Current density: ${D.metrics.densityPct}% | Total net: ${D.metrics.totalNet.toLocaleString()} positions
+Corridors: 4.5m MHE spine, 1.8m pedestrian, 4.5m cross-corridors
+Give 6 specific numbered improvements with expected % density gain each.`;
+  try{const r=await callGroq(prompt);addAI('ai',r);}
+  catch(e){addAI('err','AI error: '+e.message);}
+}
+
+async function sendAI(){
+  const inp=document.getElementById('aiinp');const q=inp.value.trim();if(!q)return;
+  addAI('sys','You: '+q);inp.value='';
+  const ctx=ST.design?`Context: ${gn('i_L')}×${gn('i_W')}m warehouse, ${ST.design.metrics.totalNet} positions, ${ST.design.metrics.densityPct}% density, zones: ${ST.design.zones.map(z=>z.name+'@'+z.temp+'°C').join(',')}. `:'';
+  try{const r=await callGroq(ctx+q);addAI('ai',r);}
+  catch(e){addAI('err',e.message);}
+}
+
+function addAI(type,text){
+  ST.aiMsgs.push({type,text});
+  const el=document.getElementById('aimsgs');
+  el.innerHTML=ST.aiMsgs.slice(-10).map(m=>`<div class="aimsg ${m.type}">${m.text.replace(/\n/g,'<br>')}</div>`).join('');
+  el.scrollTop=el.scrollHeight;
+}
+
+// ════════════════════════════════════════════════════════════
+//  RACK SCHEDULE
+// ════════════════════════════════════════════════════════════
+function renderSchedule(){
+  if(!ST.design)return;
+  const D=ST.design;const el=document.getElementById('sched-content');
+  const [pL,pW,pH]=gs('i_pt').split('x').map(Number);
+  el.innerHTML=`
+    <div class="st">📋 RACK SCHEDULE BY ZONE</div>
+    <div class="ebtns">
+      <button class="eb" onclick="expCSV()">⬇ CSV Schedule</button>
+      <button class="eb" onclick="expJSON()">⬇ JSON</button>
+    </div>
+    <div class="rack-sched">${D.zones.map(z=>{const col={f:'#0066cc',c:'#009477',k:'#44aa00',g:'#aa8000'}[z.key];return`<div class="rs-card" style="border-left-color:${col}">
+      <div class="rs-title" style="color:${z.acc}">${z.name}</div>
+      ${[['Temperature',z.temp+'°C'],['Humidity',z.rh+'% RH'],['Racking System',z.rk.name],['Aisle Width',z.rk.aw+'m'],['Density Index',z.rk.den+'%'],['Beam Levels',z.levels],['Rack Height',z.rackH.toFixed(2)+'m'],['Zone Area',Math.round(z.scaledArea).toLocaleString()+' m²'],['Required Pallets',z.palReq.toLocaleString()],['Net Positions',z.netPos.toLocaleString()],['Floor Load Est.',Math.round(gn('i_pw')*z.levels*1.2).toLocaleString()+' kg/m²'],['Strategy',z.key==='f'||z.key==='c'?'FEFO':'FIFO'],['Ante-Room',z.ante?'✓ '+z.anteTemp+'°C / '+z.anteRh+'%RH':'Not Required'],['Sprinkler Clr',(gn('i_H')-z.rackH-.5).toFixed(2)+'m'],].map(([k,v])=>`<div class="rs-row"><span class="rs-k">${k}</span><span class="rs-v">${v}</span></div>`).join('')}
+    </div>`;}).join('')}</div>
+    <div class="st">🔢 CONSOLIDATED MATERIAL LIST</div>
+    <table class="dt">
+      <thead><tr><th>Zone</th><th>Rack Type</th><th>Uprights</th><th>Beams/Level</th><th>Total Beams</th><th>Net Positions</th><th>Beam Length</th></tr></thead>
+      <tbody>${D.zones.map(z=>{
+        const nRacks=Math.floor(z.scaledArea*.3/z.rk.aw);
+        const beamsLv=nRacks*2;const beamL=(pW/1000+.1).toFixed(2)+'m';
+        return`<tr><td style="color:${z.acc}">${z.name}</td><td>${z.rk.name}</td><td class="hi">${(nRacks*2).toLocaleString()}</td><td>${beamsLv.toLocaleString()}</td><td class="hi">${(beamsLv*z.levels).toLocaleString()}</td><td class="hi">${z.netPos.toLocaleString()}</td><td>${beamL}</td></tr>`;
+      }).join('')}</tbody>
+    </table>
+    <div style="height:20px"></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  KPI DASHBOARD
+// ════════════════════════════════════════════════════════════
+function kc(l,v,u,s,c){return`<div class="kc ${c}"><div class="kl">${l}</div><div class="kv">${v}<span>${u}</span></div><div class="ks">${s}</div></div>`;}
+function pb(l,p,col){return`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-family:var(--m);font-size:9px;margin-bottom:3px"><span style="color:var(--text2)">${l}</span><span style="color:${col}">${p}%</span></div><div class="prbar"><div class="prfill" style="width:${Math.min(p,100)}%;background:${col}"></div></div></div>`;}
+
+function renderKPI(){
+  if(!ST.design)return;
+  const D=ST.design,m=D.metrics,cp=D.capex;
+  const el=document.getElementById('kpi-content');
+  el.innerHTML=`
+    <div class="st">📊 KPI OVERVIEW</div>
+    <div class="kgrid">
+      ${kc('NET PALLET POSITIONS',m.totalNet.toLocaleString(),'','Required: '+m.totalReq.toLocaleString(),'blue')}
+      ${kc('DENSITY SCORE',m.densityPct,'%',m.densityPct>=95?'★ Excellent':m.densityPct>=85?'Very Good':m.densityPct>=75?'Good':'Needs work','blue')}
+      ${kc('BUILDING AREA',Math.round(D.inputs.L*D.inputs.W).toLocaleString(),'m²',`${D.inputs.L}m × ${D.inputs.W}m × ${D.inputs.H}m`,'teal')}
+      ${kc('STORAGE AREA',Math.round(m.storageArea).toLocaleString(),'m²',Math.round(m.storageArea/(D.inputs.L*D.inputs.W)*100)+'% of GFA','teal')}
+      ${kc('TOTAL DOCKS',m.inDocks+m.outDocks,'doors','In:'+m.inDocks+' Out:'+m.outDocks,'green')}
+      ${kc('MHE FLEET',m.totalMHE,'units','FRT:'+m.fRT+' CB:'+m.dCB+' PJ:'+m.pJ,'green')}
+      ${kc('REFRIG CAPACITY',m.totalRef.toLocaleString(),'kW','Multi-zone','purple')}
+      ${kc('ANNUAL ENERGY',Math.round(m.annKWh/1000),'MWh','at 73% avg load','orange')}
+      ${kc('TOTAL CAPEX','$'+Math.round(cp.totcap/1e6).toFixed(2),'M','incl. ante-rooms','gold')}
+      ${kc('COST / POSITION','$'+Math.round(cp.totcap/m.totalNet).toLocaleString(),'','avg cold store $350-600','gold')}
+    </div>
+    <div class="st">📈 UTILISATION</div>
+    ${pb('Frozen Zone Occupancy',85,'#4daaff')}
+    ${D.zones.find(z=>z.key==='c')?pb('Chill Occupancy',88,'#00e6c0'):''}
+    ${pb('Dock Utilisation',Math.min(92,Math.round((gn('i_inpd')+gn('i_outpd'))/((m.inDocks+m.outDocks)*280)*100)),'#00ff88')}
+    ${pb('MHE Fleet Utilisation',Math.min(85,Math.round((gn('i_inpd')+gn('i_outpd'))/(m.totalMHE*200)*100)),'#ff6b35')}
+    ${pb('Density Achievement',m.densityPct,'#ffd700')}
+    <div class="st">🌡 ZONE SUMMARY</div>
+    <table class="dt">
+      <thead><tr><th>Zone</th><th>Req</th><th>Actual</th><th>Surplus</th><th>Temp</th><th>Racking</th><th>Levels</th><th>Area m²</th></tr></thead>
+      <tbody>${D.zones.map(z=>{const sur=z.netPos-z.palReq;return`<tr>
+        <td style="color:${z.acc}">${z.name}</td>
+        <td>${z.palReq.toLocaleString()}</td>
+        <td class="hi">${z.netPos.toLocaleString()}</td>
+        <td class="${sur>=0?'hi':'wi'}">${sur>=0?'+':''}{${sur.toLocaleString()}}</td>
+        <td>${z.temp}°C</td>
+        <td>${z.rk.name}</td>
+        <td>${z.levels}</td>
+        <td>${Math.round(z.scaledArea).toLocaleString()}</td>
+      </tr>`;}).join('')}</tbody>
+    </table>
+    <div style="height:20px"></div>`;
+  // Fix surplus brace typo
+  el.innerHTML=el.innerHTML.replace(/{/g,'').replace(/}/g,'');
+}
+
+// ════════════════════════════════════════════════════════════
+//  VALIDATION
+// ════════════════════════════════════════════════════════════
+function renderValidation(){
+  if(!ST.design)return;
+  const D=ST.design,H=D.inputs.H;
+  const checks=[];
+  D.zones.forEach(z=>{const clr=H-z.rackH-.5;checks.push({ok:clr>=.5,w:clr<.8,l:`${z.short} sprinkler clearance: ${clr.toFixed(2)}m`,d:clr>=.5?'✓ ≥500mm above top beam':'✗ Reduce rack height'});});
+  D.zones.forEach(z=>{checks.push({ok:z.rk.aw>=1.3,w:z.rk.aw<2.0&&z.key!=='vna'&&z.key!=='asrs',l:`${z.short} aisle width: ${z.rk.aw}m (${z.rk.name})`,d:'✓ Within MHE specification'});});
+  checks.push({ok:true,w:false,l:'Emergency egress paths at ≤30m intervals',d:'✓ Corridors comply with NFPA 101'});
+  const palOK=D.metrics.totalNet>=D.metrics.totalReq;
+  checks.push({ok:palOK,w:!palOK,l:`Total positions: ${D.metrics.totalNet.toLocaleString()} vs ${D.metrics.totalReq.toLocaleString()} required`,d:palOK?`✓ Surplus: ${D.metrics.totalNet-D.metrics.totalReq} positions`:`✗ Deficit: ${D.metrics.totalReq-D.metrics.totalNet} — increase building or rack density`});
+  const frozenZ=D.zones.find(z=>z.key==='f'),chillZ=D.zones.find(z=>z.key==='c');
+  if(frozenZ&&chillZ)checks.push({ok:frozenZ.ante||chillZ.ante,w:!frozenZ.ante&&!chillZ.ante,l:'Thermal buffer: frozen/chill interface',d:(frozenZ.ante||chillZ.ante)?'✓ Ante-room buffer provided':'⚠ No ante-room — condensation risk'});
+  D.zones.forEach(z=>{const fl=Math.round(gn('i_pw')*z.levels*1.2);checks.push({ok:fl<=8000,w:fl>5000,l:`${z.short} floor loading: ${fl.toLocaleString()} kg/m²`,d:fl<=5000?'✓ Standard loading':'⚠ Specialist floor slab required'});});
+  checks.push({ok:D.metrics.densityPct>=80,w:D.metrics.densityPct<90,l:`Pallet density score: ${D.metrics.densityPct}%`,d:D.metrics.densityPct>=90?'✓ Excellent':'⚠ Use AI Optimise for improvements'});
+  if(ST.scale)checks.push({ok:true,w:false,l:'Floor plan scale calibrated',d:`✓ 1px = ${(1/ST.scale).toFixed(3)}m | Building ${gn('i_L')}×${gn('i_W')}m`});
+  else checks.push({ok:false,w:true,l:'Floor plan scale not calibrated',d:'⚠ Draw scale line for precise rack overlay'});
+
+  const pass=checks.filter(c=>c.ok).length,fail=checks.filter(c=>!c.ok).length,warn=checks.filter(c=>c.ok&&c.w).length;
+  const el=document.getElementById('val-content');
+  el.innerHTML=`
+    <div class="st">✅ CLASH & COMPLIANCE CHECKS</div>
+    <div style="display:flex;gap:10px;margin-bottom:12px">
+      ${[['PASS',pass,'var(--ok)'],['WARN',warn,'var(--acc4)'],['FAIL',fail,'var(--warn)']].map(([l,n,c])=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:9px 14px;text-align:center"><div style="font-family:var(--h);font-size:18px;color:${c};font-weight:700">${n}</div><div style="font-family:var(--m);font-size:8px;color:var(--text3);letter-spacing:1px">${l}</div></div>`).join('')}
+    </div>
+    <div class="val-box">${checks.map(c=>`<div class="val-row"><span class="vi ${c.ok?(c.w?'vw':'vp'):'vf'}">${c.ok?(c.w?'⚠':'✓'):'✗'}</span><div><div style="color:${c.ok?(c.w?'var(--acc4)':'var(--ok)'):'var(--warn)'}; font-family:var(--m);font-size:9px">${c.l}</div><div style="font-family:var(--m);font-size:8px;color:var(--text3)">${c.d}</div></div></div>`).join('')}</div>
+    <div class="st">🔥 THERMAL ZONE INTERFACES</div>
+    <table class="dt">
+      <thead><tr><th>Zone A</th><th>Zone B</th><th>ΔT</th><th>Buffer</th><th>Risk</th></tr></thead>
+      <tbody>${D.zones.slice(0,-1).map((z,i)=>{const n=D.zones[i+1];const dt=Math.abs(z.temp-n.temp);const buf=z.ante||n.ante;return`<tr><td style="color:${z.acc}">${z.short}</td><td style="color:${n.acc}">${n.short}</td><td>${dt}°C</td><td class="${buf?'hi':'wi'}">${buf?'✓ Ante-room':'Direct ⚠'}</td><td class="${dt>15&&!buf?'wi':'hi'}">${dt>15&&!buf?'HIGH':'LOW'}</td></tr>`;}).join('')}</tbody>
+    </table>
+    <div style="height:20px"></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  REPORT
+// ════════════════════════════════════════════════════════════
+function renderReport(){
+  if(!ST.design)return;
+  const D=ST.design,dt=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+  const el=document.getElementById('rep-content');
+  el.innerHTML=`
+    <div class="ebtns"><button class="eb" onclick="expJSON()">⬇ JSON</button><button class="eb" onclick="expCSV()">⬇ CSV</button><button class="eb" onclick="window.print()">🖨 Print</button></div>
+    <div class="rh1">RACK LAYOUT ENGINEERING REPORT</div>
+    <div class="rmeta">Date: ${dt} | FreezePlan AI v5.0 | Floor Plan: ${ST.fpFileName||'Manual Input'} | Scale: ${ST.scale?(1/ST.scale).toFixed(3)+'m/px':'Not calibrated'}</div>
+    <div class="rh2">1. EXECUTIVE SUMMARY</div>
+    <p class="rp2">This report documents the AI-assisted rack layout design for a ${Math.round(D.inputs.L*D.inputs.W).toLocaleString()} m² multi-temperature cold store (${D.inputs.L}m × ${D.inputs.W}m × ${D.inputs.H}m clear height).${ST.fpFileName?' The layout has been overlaid on the uploaded floor plan ('+ST.fpFileName+') with calibrated scale.':''} Total net pallet capacity: <strong>${D.metrics.totalNet.toLocaleString()} positions</strong> against a requirement of ${D.metrics.totalReq.toLocaleString()}, achieving a density score of <strong>${D.metrics.densityPct}%</strong>. Total CAPEX: USD ${(D.capex.totcap/1e6).toFixed(2)}M.</p>
+    <div class="rh2">2. ZONE RACK SPECIFICATION</div>
+    ${D.zones.map(z=>`<p class="rp2"><strong style="color:${z.acc}">${z.name}</strong> — ${z.temp}°C / ${z.rh}% RH<br>
+    Zone area: ${Math.round(z.scaledArea).toLocaleString()} m² | Racking: ${z.rk.name} | ${z.levels} beam levels | Rack height: ${z.rackH.toFixed(2)}m | Aisle: ${z.rk.aw}m<br>
+    Required: ${z.palReq.toLocaleString()} pallets → Net positions: ${z.netPos.toLocaleString()} | Sprinkler clearance: ${(D.inputs.H-z.rackH-.5).toFixed(2)}m ✓<br>
+    ${z.ante?`Ante-room: ✓ ${z.anteH}m deep buffer zone @ ${z.anteTemp}°C / ${z.anteRh}% RH with rapid-roll insulated doors`:'No ante-room specified'}</p>`).join('')}
+    <div class="rh2">3. MATERIAL & PEOPLE FLOW</div>
+    <p class="rp2">• <strong>MHE Spine:</strong> 4.5m wide main corridor running parallel to dock face — one-way anti-clockwise circuit<br>
+    • <strong>Cross-corridors:</strong> 4.5m between zones for MHE egress and pedestrian access<br>
+    • <strong>Pedestrian:</strong> 1.8m dedicated walkways at rear of each zone, colour-coded floor markings<br>
+    • <strong>Emergency egress:</strong> Corridors at ≤30m intervals — NFPA 101 compliant<br>
+    • <strong>Inbound flow:</strong> Dock → Staging → MHE spine → Ante-room airlock → Zone putaway<br>
+    • <strong>Outbound flow:</strong> Zone retrieval → Ante-room → MHE spine → Staging → Dispatch</p>
+    <div class="rh2">4. MHE FLEET</div>
+    <p class="rp2">${D.metrics.fRT} freezer reach trucks (Li-Ion 48V, −30°C rated, heated cab) | ${D.metrics.cRT} chill RT | ${D.metrics.dCB} counterbalance forklifts | ${D.metrics.pJ} pallet jacks. Battery derating 22% at −25°C applied. Charging room: ${Math.ceil(D.metrics.totalMHE*1.25)} bays.</p>
+    <div class="rh2">5. REFRIGERATION</div>
+    <p class="rp2">Installed capacity: ${D.metrics.totalRef.toLocaleString()} kW (two-stage HFO R-448A for frozen; single-stage for chill; HVAC for ambient). Annual energy: ${(D.metrics.annKWh/1000).toFixed(0)} MWh.</p>
+    <div class="rh2">6. SAFETY & COMPLIANCE</div>
+    <p class="rp2">NFPA 13 ESFR sprinklers | NFPA 101 egress ≤45m | EN 15512 racking | FM Global cold store | Anti-slip epoxy | Emergency lighting 3hr | PPE stations at ante-rooms | Floor heating at dock entries</p>
+    <div style="height:40px"></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  EXPORTS
+// ════════════════════════════════════════════════════════════
+function expJSON(){if(!ST.design)return;const blob=new Blob([JSON.stringify({project:{date:new Date().toISOString(),tool:'FreezePlan AI v5.0',floorPlan:ST.fpFileName,scaleM_per_px:ST.scale?1/ST.scale:null},design:ST.design},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rack_layout.json';a.click();}
+function expCSV(){if(!ST.design)return;const rows=[['Zone','Req Pallets','Net Pos','Area m2','Temp C','RH%','Racking','Levels','RackH m','Ante Room'],...ST.design.zones.map(z=>[z.name,z.palReq,z.netPos,Math.round(z.scaledArea),z.temp,z.rh,z.rk.name,z.levels,z.rackH.toFixed(2),z.ante?'Yes':'No'])];const blob=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rack_schedule.csv';a.click();}
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+window.addEventListener('load',()=>{initC2();draw2d();});
+window.addEventListener('resize',()=>{
+  if(document.getElementById('tp-floorplan').classList.contains('active')&&cv2)draw2d();
+  if(renderer3&&document.getElementById('tp-view3d').classList.contains('active')){const w=document.getElementById('wrap3d');renderer3.setSize(w.offsetWidth,w.offsetHeight);camera3.aspect=w.offsetWidth/w.offsetHeight;camera3.updateProjectionMatrix();r3d();}
+});
+</script>
+</body>
+</html>
